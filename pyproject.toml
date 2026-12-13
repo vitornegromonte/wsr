@@ -1,0 +1,43 @@
+[project]
+name = "weight-space"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Vitor Negromonte", email = "vitorncabral@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "flax>=0.12.12",
+    "jax>=0.12.1",
+    "jaxtyping>=0.3.11",
+    "numpy>=2.5.5",
+    "optax>=0.2.9",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.173.2",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+    "ty>=1.4.0",
+]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+# jaxtyping shape strings (e.g. "n 784") are not Python expressions; ruff flags them.
+ignore = ["F722"]
+
+[tool.ty.src]
+include = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
