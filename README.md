@@ -12,16 +12,46 @@ Hypothesis (property tests), uv (environment).
 
 ## Results
 
-**Pending.** The full experiment is running. Results will be written to
-[`results/results.md`](results/results.md) and [`results/results.json`](results/results.json)
-when it finishes. See [Reading the results](#reading-the-results) for how to
-interpret them.
+Full tables: [`results/results.md`](results/results.md) and
+[`results/results.json`](results/results.json). See
+[Reading the results](#reading-the-results) for how to interpret them.
 
-An earlier run on the same 50-seed zoo, without bootstrap intervals, found that
-identity beat both the ridge and regressor baselines on functional accuracy at
-every pair. That comparison used only the 10 held-out test seeds. The full run
-adds the out-of-bag bootstrap intervals, so we can tell whether these gaps are
-real.
+**Headline (10k → 60k, 50 seeds, paired out-of-bag bootstrap):**
+
+- **No learned method beats identity.** Ridge, the regressor, and mean shift are
+  all worse than copying the 10k weights. On functional accuracy the 95% intervals
+  for every method exclude zero, at every pair. For the regressor it is
+  −5.1 points [−5.7, −4.5].
+- **Mean shift is as bad as the learned methods.** Adding a constant average
+  change hurts accuracy by about as much as the learned residuals do. The
+  learned regressor offers no gain over it.
+- **Shared initialisation is most of the similarity.** Same-seed pairs have
+  cosine 0.74 at 10k → 60k. Different-seed pairs have cosine 0.01 and weight MSE
+  about three times higher. Yet the residual that remains is not predictable from
+  the source weights with this data.
+- **Floors are sane.** Random init gives 9.1% accuracy (chance). The cross-seed
+  floor is 92–96% accuracy, the same level as the source models.
+
+Interpretation against the hypotheses:
+
+- **H1 (seed noise dominates):** partly supported. Within-seed differences are
+  small, but the residual is not learnable from the source.
+- **H2 (only a systematic shift is learnable):** not supported. The mean shift is
+  no better than the learned regressor, so there is no extra signal beyond the
+  constant.
+- **H3 (permutation misalignment):** not tested yet.
+- **H4 (too few pairs):** not tested yet. This is the planned learning curve.
+
+**Residual shrinkage** (`results/shrinkage.md`): predict `source + λ · residual`
+for λ in {0, 0.25, 0.5, 0.75, 1}. Functional accuracy gets worse as λ grows at
+every pair. No λ > 0 has a confidence interval above zero for accuracy. So the
+best shrink factor is 0, which is identity. The residual carries no usable
+signal for accuracy at this scale.
+
+One mismatch is worth noting. At small λ (0.25), some weight-space metrics
+improve at a few pairs. Cosine rises at 10k → 60k, and weight MSE dips slightly.
+Accuracy still falls. Weight-space closeness does not translate into a working
+network, which is why functional accuracy is the metric to trust.
 
 ## Quick start
 
@@ -212,5 +242,6 @@ few minutes.
 
 ## Status
 
-Implementation complete. Full experiment running. Results will be added above
-when it finishes.
+Implementation complete. Full experiment and residual-shrinkage check finished;
+results are in the Results section. Open items: permutation alignment (H3) and
+the seed learning curve (H4).
