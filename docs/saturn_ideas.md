@@ -39,7 +39,7 @@ From the sources above:
 | Horizon-conditioned predictor | size conditioning on the 5k-step grid (E7) | have it; on MNIST it helped alone and added nothing with the functional loss; on CIFAR-10 it was neutral alone and made the functional loss worse when combined |
 | "Untrained encoder" baseline | the zero-initialised residual head, so the untrained predictor is exactly copying | have it |
 | Per-seed reporting | paired bootstrap over seeds | have intervals; no per-seed win rate yet |
-| Withheld families | none; one architecture, two datasets | missing (work package 5 in the proposal) |
+| Withheld families | none; one architecture, two datasets | missing (WP6 in the proposal) |
 | Contrastive negatives from the same horizon | none | **new** |
 | Events instead of values | none | **new** |
 | Self-supervised encoder + frozen heads | none | **new** |
