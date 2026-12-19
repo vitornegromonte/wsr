@@ -178,7 +178,7 @@ training on the dense grid, and a small change to the batch sampler in
 ### I5. Synthetic pretraining zoo (for the cross-task work package)
 
 **Problem it targets.** One dataset and one architecture family can only teach a
-dataset-specific average. The proposal's fifth work package proposes training across
+dataset-specific average. The proposal's WP6 proposes training across
 tasks.
 
 **Design.** Generate many tasks cheaply: teacher MLPs with controlled width, label noise,
@@ -257,11 +257,13 @@ What it says:
 
 ## 7. How this changes the proposal
 
-- Work package 2 (a learned update from the new data) gains a contrastive term (I1).
-- A new work package: event forecasting (I2), including the lead-time sweep.
-- Work package 5 (experience across tasks) gains the synthetic zoo (I5) and the
-  withheld-dataset protocol (I6.3).
-- The statistics work package gains per-seed win rates (I6.1).
+These are now in `docs/research_proposal.tex`:
+
+- WP2 (a learned update from the new data) gains a contrastive term (I1).
+- WP3 is new: event forecasting (I2), including the lead-time sweep.
+- WP6 (experience across tasks) gains the synthetic zoo (I5) and the withheld-dataset
+  protocol (I6.3).
+- WP7 (statistics) gains per-seed win rates (I6.1).
 
 ## 8. References
 
