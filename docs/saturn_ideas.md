@@ -49,11 +49,13 @@ From the sources above:
 
 ### I1. Contrastive seed-specificity (highest fit, lowest cost)
 
-**Problem it targets.** The teacher ablation (E10) showed that replacing the true target
-with *another seed's* target as the teacher leaves the functional-loss gain unchanged. So
-the regressor learns a generic move toward better models, not a prediction about this
-seed. Saturn's construction penalises exactly that: a prediction that is as close to
-another episode's future as to its own cannot win the contrastive game.
+**Problem it targets.** The teacher ablation (E10) showed that the *accuracy gain* is the
+same when the teacher is another seed's target. The specificity diagnostic (E17, section 4)
+refines this: the predicted *weight* change is strongly seed-specific, but the predicted
+change in the network's *outputs* is only weakly so (logit-change gap 0.01 on MNIST and
+0.10 on CIFAR-10, against 0.09 and 0.27 for fine-tuning). Saturn's construction penalises
+a prediction that is as close to another episode's future as to its own. Applied to the
+change in outputs, it targets the gap that remains.
 
 **Design.** In `variants._train`, add a third loss term next to $\mathcal{L}_w$ and
 $\mathcal{L}_f$. For a batch of items from **one size pair** (the analogue of one horizon
@@ -81,9 +83,16 @@ cannot be recovered from the source. The part that depends on the shared initial
 and on the data the source already saw can. So: a modest gain at most, and a failure to
 find any is itself informative.
 
-**Stopping rule.** If the specificity gap of the tuned regressor is indistinguishable from
-the mean-shift gap (zero by construction), skip I1. If the contrastive run matches the
-functional run within noise on both datasets, drop it and say why.
+**Stopping rule.** Use the logit-change gap of section 4. If the tuned regressor's gap is
+indistinguishable from mean shift's, skip I1 on that dataset. If the contrastive run
+matches the functional run within noise, drop it and say why. (Mean shift's logit-change
+gap is not zero, because the same change applied to different sources gives different
+output changes. Only its weight-space gap is zero by construction.)
+
+**Where the diagnostic leaves it.** On MNIST the tuned regressor is no more
+behaviourally specific than mean shift (0.011 against 0.016), so I1 is not expected to pay
+off there. On CIFAR-10 it is (0.096 against 0.047) and there is headroom up to
+fine-tuning's 0.27. Run it on CIFAR-10 first.
 
 **Cost.** About one module change and two runs per dataset.
 
@@ -198,15 +207,32 @@ would not say much beyond "this synthetic family was not enough".
    trade Saturn reports: weight-only regression wins on weight metrics, and function
    supervision wins on accuracy. Present both columns.
 
-## 4. The seed-specificity diagnostic (precursor to I1, already running)
+## 4. The seed-specificity diagnostic (E17, done)
 
-`weight_space/specificity_experiment.py` asks, for held-out seeds in 5-fold cross-validation
-and comparing only within the same held-out fold, whether a predicted change is closer to
-its own seed's true change than to another seed's. Reported in residual space (cosine) and
-function space (KL on the test images), with identity, mean shift and fine-tuning as
-reference points, and with the other-seed-teacher regressor included. Positive gap means
-seed-specific. Mean shift is zero by construction. Its outcome decides how much weight I1
-deserves.
+`weight_space/specificity_experiment.py`: for held-out seeds in 5-fold cross-validation, and
+comparing only within the same held-out fold, is a predicted change closer to its own
+seed's true change than to another's? Three measures, each as an own-minus-other gap: the
+cosine of the weight change, the cosine of the change in the network's outputs, and the
+KL to the target. Full tables are in `docs/EXPERIMENTS.md` (E17).
+
+| | MNIST: weight | MNIST: outputs | CIFAR-10: weight | CIFAR-10: outputs |
+|---|---|---|---|---|
+| mean shift | 0 | +0.016 | 0 | +0.047 |
+| fine-tune (labelled data) | +0.16 | +0.09 | +0.07 | +0.27 |
+| weight-only regressor | +0.57 | +0.01 | +0.18 | +0.04 |
+| functional regressor | +0.49 | +0.01 | +0.20 | +0.10 |
+| functional, other-seed teacher | +0.49 | +0.01 | +0.20 | +0.10 |
+
+What it says:
+
+- The regressors are strongly seed-specific in **weight space**, and the teacher does not
+  change that, so it comes from the weight loss.
+- They are weakly seed-specific in **behaviour**. Fine-tuning on data is far more so, even
+  though it is less specific in weight space.
+- So the specificity that exists is in directions the network barely feels, and what is
+  missing is behavioural, data-dependent specificity. That is what I1 would reward, and it
+  supports giving the predictor information about the data (work package 2 of the
+  proposal).
 
 ## 5. What we would not borrow
 
@@ -222,10 +248,10 @@ deserves.
 
 | step | what | depends on | cost | decision |
 |---|---|---|---|---|
-| 0 | specificity diagnostic (running) | — | done | If the functional regressor's residual gap is no larger than the mean shift's, skip I1. |
+| 0 | specificity diagnostic (E17) | — | done | Weight-space gap large, logit-change gap small (section 4). I1 is plausible on CIFAR-10, unlikely to help on MNIST. |
 | 1 | per-seed win rates (I6.1) | — | trivial | Add to every table. |
 | 2 | I2 event forecasting | zoo only | low | If AUROC is not above the margin baseline, close it. |
-| 3 | I1 contrastive term (with I4) | step 0 | low–moderate | If the other-seed-teacher ablation still matches, drop it. |
+| 3 | I1 contrastive term on the change in outputs (with I4), CIFAR-10 first | step 0 | low–moderate | If its logit-change gap and accuracy do not rise above the functional run, drop it. |
 | 4 | I3 joint-embedding model, with the I6.2 readouts | a positive step 2 or 3 | high | Only then. |
 | 5 | I5 synthetic zoo | step 4 or the proposal's cross-task work package | moderate | Optional. |
 
