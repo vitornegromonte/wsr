@@ -1,0 +1,12 @@
+An NVIDIA GPU may be present on this machine, but a CUDA-enabled jaxlib is not installed. Falling back to cpu.
+10000->20000 {'identity': 0.9231, 'ridge': 0.9155, 'regressor': 0.9147}
+10000->30000 {'identity': 0.9231, 'ridge': 0.9044, 'regressor': 0.9033}
+10000->40000 {'identity': 0.9231, 'ridge': 0.8888, 'regressor': 0.8881}
+10000->60000 {'identity': 0.9231, 'ridge': 0.8753, 'regressor': 0.8721}
+20000->30000 {'identity': 0.9398, 'ridge': 0.9372, 'regressor': 0.9373}
+20000->40000 {'identity': 0.9398, 'ridge': 0.932, 'regressor': 0.9326}
+20000->60000 {'identity': 0.9398, 'ridge': 0.9249, 'regressor': 0.9264}
+30000->40000 {'identity': 0.9502, 'ridge': 0.9483, 'regressor': 0.9482}
+30000->60000 {'identity': 0.9502, 'ridge': 0.9441, 'regressor': 0.9452}
+40000->60000 {'identity': 0.9567, 'ridge': 0.9542, 'regressor': 0.9551}
+wrote results/results.md

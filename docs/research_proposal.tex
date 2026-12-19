@@ -1,0 +1,241 @@
+% Body only, no document tags: paste into the template.
+% Needs amsmath, amssymb, mathtools, amsthm (with a \newtheorem{proposition}), booktabs.
+% Bibliography: docs/references.bib. The macros below are safe to paste (\providecommand).
+% The main results table uses table* (two columns wide) so that it fits.
+\providecommand{\E}{\mathbb{E}}
+\providecommand{\Cov}{\operatorname{Cov}}
+\providecommand{\tr}{\operatorname{tr}}
+\providecommand{\KL}{\operatorname{KL}}
+\providecommand{\Acc}{\operatorname{Acc}}
+
+\section{Summary}
+\label{sec:summary}
+
+Training a neural network on more data costs time. We ask a simple question: \emph{if you hold a network trained on a few samples, can you jump straight to the network you would have obtained with many samples, without training it?} If so, weights could be forecast, saved, and reused. If not, we want to know exactly why.
+
+We study this in a controlled testbed: small networks on MNIST and CIFAR-10, 50 independently seeded networks at each of several training-set sizes, and a rigorous comparison against the simplest possible baseline, \emph{copying the small-data network unchanged}.
+
+\paragraph{What we have found.}
+\begin{enumerate}
+  \item \textbf{From the weights alone, the jump is barely learnable.} Predictors trained to match weights, including a permutation-equivariant one, lose to copying, and more training networks do not change this. The best tuned predictor closes only about 7\% of the accuracy gap.
+  \item \textbf{There is a reason.} The weights of the small-data network contain nothing about the \emph{extra} data. Section~\ref{sec:limit} shows that this sets a hard floor on the error of any weights-only predictor, and we measure how large the unavoidable part is.
+  \item \textbf{What does help.} Supervising the predictor on the network's \emph{outputs}, not its weights, turns a clear loss into a small gain, and Section~\ref{sec:metric} explains why. Fine-tuning the small-data network on a little new data does as well or better. A prediction can still serve as a faster starting point for further training. Showing the predictor the model's own history at smaller sizes did not help.
+\end{enumerate}
+
+\paragraph{What we propose.} Treat prediction as a question about \emph{information}. Each proposed experiment gives the predictor one more kind of information (the model's history, a summary of the new data, many tasks) and measures what it buys, always against the strong baseline of simply fine-tuning.
+
+\section{Background}
+\label{sec:related}
+
+Treating trained weights as data has become an active area \cite{schurholt2022hyper,navon2023equivariant,knyazev2026theta}. Our predictor is a \emph{fast weight programmer} \cite{schmidhuber1992fast,schlag2021linear}, a network that outputs another network's weights, in the family of hypernetworks \cite{ha2017hypernetworks}. The closest empirical work forecasts checkpoints along one training run \cite{peebles2022learning,knyazev2025nino}. Our source and target instead differ in the \emph{dataset size} and come from separate runs. Hidden units can be reordered without changing a network's function; we handle this by construction (equivariance \cite{zaheer2017deepsets}) and by alignment \cite{ainsworth2023git}. Language models can also edit weights directly \cite{takehi2026weightspace,yao2026forward}, but none of this work predicts across dataset sizes. Outside weight space, Saturn \cite{petersen2026saturn} offers three ideas we use below: predict a representation and not the signal, take contrastive negatives from other episodes at the same horizon, and forecast \emph{events} instead of values.
+
+\section{Setting}
+\label{sec:setting}
+
+\paragraph{Notation.}
+\begin{center}
+\small
+\begin{tabular}{@{}p{3.3cm}p{4.3cm}@{}}
+\toprule
+$S_n$ & training set of size $n$, nested: $S_n \subset S_m$ for $n<m$\\
+$\theta_0$, $\xi$ & initial weights; batch-order randomness\\
+$w_n = \mathcal{T}(S_n,\theta_0,\xi)$ & trained weights ($P$ numbers)\\
+$g$ & a predictor, from source weights to target weights\\
+$\Acc(w)$ & test accuracy of the network with weights $w$\\
+$I$ & side information given to the predictor\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A \emph{seed} fixes $\theta_0$, the order in which the pool is drawn, and $\xi$. For each seed and each size $n$ we train one network, giving the \emph{zoo} $\{w^{(s)}_n\}$. Seeds share their initialisation across sizes, as one does when growing a project from a common checkpoint. Given a source size $n$ and a larger target size $m$, a predictor is trained on some seeds and tested on others: it sees $w_n^{(s)}$ and must output $\hat w_m^{(s)}$.
+
+\paragraph{One number to compare predictors.} Let $\Gamma = \E[\Acc(w_m) - \Acc(w_n)]$ be the accuracy that real training on more data gains. For a predictor $g$,
+\begin{equation}
+  \delta(g) = \E\bigl[\Acc(\hat w_m) - \Acc(w_n)\bigr], \qquad \kappa(g) = \frac{\delta(g)}{\Gamma}.
+\end{equation}
+Here $\delta$ is the accuracy gained over copying the source, and $\kappa$ is the \emph{fraction of the gap closed}: copying has $\kappa = 0$ and perfect prediction has $\kappa = 1$. A predictor is useful only if $\kappa > 0$, and it is interesting only if it beats the cheaper alternative of fine-tuning.
+
+\section{What weights alone can teach}
+\label{sec:limit}
+
+Let the predictor receive the source weights $w_n$ and side information $I$ (possibly nothing). Because $w_n$ was trained before the extra data $Z = S_m \setminus S_n$ was seen, nothing in it depends on $Z$.
+
+\begin{proposition}[A floor on the error]
+\label{prop:floor}
+For squared error, the best predictor is the conditional mean $g^\star = \E[w_m \mid w_n, I]$, and its error is
+\begin{equation}
+  \min_g \E\|w_m - g\|^2 = \E\,\tr\Cov(w_m \mid w_n, I).
+\end{equation}
+This never increases as $I$ grows. With $I=\emptyset$, the law of total variance splits it into two terms,
+\begin{equation}
+  \E\,\tr\Cov(w_m \mid w_n) = \underbrace{\sigma_\xi^2}_{\text{order noise}} + \underbrace{\sigma_Z^2}_{\text{effect of }Z}.
+\end{equation}
+Here $\sigma_\xi^2 = \E\,\tr\Cov(w_m \mid w_n, Z)$ is what remains even when the new data is known, and $\sigma_Z^2$ is the rest.
+\end{proposition}
+
+\emph{In words:} the best weights-only predictor cannot remove two things. One is the luck of the batch order. The other is what the unseen data will do. Giving the predictor information about $Z$ can remove the second, never the first.
+
+\paragraph{Measuring the unavoidable part.} Two networks trained from the same initialisation on the same data in different batch orders are at squared distance $2\sigma_\xi^2$ on average, so $\sigma_\xi^2 \approx \tfrac12\E\|w_m - w_m'\|^2$. The \emph{noise share}
+\begin{equation}
+  \rho = \frac{\sigma_\xi^2}{\E\|w_m - w_n\|^2}
+\end{equation}
+is the fraction of copying's squared error that nobody can remove. We measure $\rho \approx 0.18$ on MNIST and $\rho \approx 0.54$ on CIFAR-10 (Table~\ref{tab:diag}). On MNIST the target is largely determined by the initialisation and the data, so predicting it is possible in principle. On CIFAR-10 about half of the distance is shuffling luck. This reading uses the same-init run as a proxy, since $w_n$ identifies the initialisation only approximately.
+
+\section{Weights versus function}
+\label{sec:metric}
+
+A predictor trained to match weights minimises Euclidean distance. What we care about is how the network \emph{behaves}.
+
+\begin{proposition}[Two ways to measure error]
+\label{prop:fisher}
+Let $p_w(\cdot\mid x)$ be the network's output distribution, with Fisher matrix
+\begin{equation}
+  F_w = \E_x\E_{y\sim p_w}\bigl[\nabla\!\log p_w\,\nabla\!\log p_w^{\top}\bigr].
+\end{equation}
+For a small error $\delta = \hat w - w_m$,
+\begin{multline}
+  \E_x \KL\bigl(p_{w_m}\,\|\,p_{\hat w}\bigr) \\
+  = \tfrac12\,\delta^{\top} F_{w_m}\,\delta + O(\|\delta\|^3).
+\end{multline}
+\end{proposition}
+
+\emph{In words:} weight MSE counts every direction of error equally, while the output-matching loss counts a direction by how much it changes the network's answers \cite{amari1998natural}. A predictor can reduce Euclidean error by moving along directions the network barely feels, or increase accuracy loss by moving along directions it feels strongly. This is the pattern we observe: weight MSE and cosine similarity improve while accuracy falls (Section~\ref{sec:evidence}).
+
+The distillation loss \cite{hinton2015distilling} is this KL on a set of unlabelled probe images $X_{\mathrm p}$, which we use as a training signal. Its minimiser is the same as the cross-entropy against the target network's soft outputs.
+
+\section{Methods}
+\label{sec:methods}
+
+\paragraph{Per-unit equivariant predictor.} A hidden unit is the vector $u_j \in \mathbb{R}^D$ of its incoming weights, bias, and outgoing weights. A model is the set $\{u_j\}_{j=1}^H$ plus the output bias. The predictor applies one small network to every unit,
+\begin{equation}
+  g(w)_j = u_j + r_\vartheta(u_j),
+\end{equation}
+with the last layer of $r_\vartheta$ initialised to zero, so the untrained predictor \emph{is} copying. Because the same $r_\vartheta$ acts on every unit, $g(\pi\!\cdot\! w) = \pi\!\cdot\! g(w)$ for any reordering $\pi$ of the units (as in Deep Sets \cite{zaheer2017deepsets}), and each seed supplies $H$ training examples instead of one. In practice $u_j$ and the residual are compressed by PCA to a small code.
+
+\paragraph{Objective.} We minimise $\mathcal{L}_{\mathrm w} + \lambda\,\mathcal{L}_{\mathrm f}$, where $\mathcal{L}_{\mathrm w}$ is the squared error of the residual and $\mathcal{L}_{\mathrm f}$ is the KL of Proposition~\ref{prop:fisher} on $X_{\mathrm p}$. The target network acts only as a teacher during training. At test time the predictor sees the source alone.
+
+\paragraph{Side information $I$.} Besides the source, a predictor can be given (i) the \emph{history} $w_{n_1},\dots,w_{n_k}$ of the same seed at smaller sizes, as codes of the successive changes; (ii) a \emph{summary of the new data}, such as gradient statistics on a sample; or (iii) experience over many tasks. By Proposition~\ref{prop:floor}, each can only help.
+
+\paragraph{Baselines.} Copying ($\kappa=0$); \emph{mean shift}, copying plus the average residual; ridge regression; \emph{fine-tuning}, a few Adam steps on labelled images from the same pool, tuned the same way as our predictor. A random-initialisation floor and a cross-seed floor sit below and beside these.
+
+\paragraph{Protocol.} Models are split by \emph{seed}. Intervals are 95\% paired bootstrap intervals over seeds, scoring only on seeds a resample did not draw. Hyperparameters are chosen on validation seeds that the final test never uses (seeds 0--29 fit, 30--39 validate, 40--49 test).
+
+\paragraph{Diagnostics.} Three measurements say what is achievable, and are reported alongside the methods. (i) The \emph{true path}: accuracy of $w_n + a(w_m - w_n)$ for $a \in [0,1.2]$, using the real target as an oracle. (ii) The noise share $\rho$ of Section~\ref{sec:limit}. (iii) \emph{Seed-specificity}: for held-out seeds $i \neq j$ in the same cross-validation fold, with predicted change $\hat\Delta_i = \hat w_{m,i} - w_{n,i}$ and true change $\Delta_j = w_{m,j} - w_{n,j}$,
+\begin{equation}
+  \gamma = \E_{i \neq j}\bigl[\cos(\hat\Delta_i, \Delta_i) - \cos(\hat\Delta_i, \Delta_j)\bigr].
+\end{equation}
+Mean shift gives $\gamma = 0$ by construction. We compute the same gap for the change in the network's \emph{outputs} on the test images, which measures behaviour and not weights.
+
+\section{Evidence so far}
+\label{sec:evidence}
+
+Table~\ref{tab:main} shows the headline results at the largest size jump (10k$\to$60k on MNIST, 10k$\to$50k on CIFAR-10, since that dataset has 50k training images). The ceiling $\Gamma$ is 4.2 accuracy points on MNIST and 7.0 on CIFAR-10.
+
+\begin{table*}[t]
+\centering
+\caption{Accuracy gained over copying the source ($\delta$, points) and fraction of the gap closed ($\kappa$). Rows marked $^\dagger$ use held-out seeds 40--49 with tuning on other seeds; the others use the out-of-bag bootstrap over 50 seeds. Intervals are 95\%.}
+\label{tab:main}
+\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{MNIST $10\mathrm{k}\!\to\!60\mathrm{k}$} & \multicolumn{2}{c}{CIFAR-10 $10\mathrm{k}\!\to\!50\mathrm{k}$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Method & $\delta$ [CI] & $\kappa$ & $\delta$ [CI] & $\kappa$ \\
+\midrule
+Mean shift & $-5.0$ [$-5.7$, $-4.3$] & $-120\%$ & $-2.5$ [$-2.9$, $-2.1$] & $-35\%$ \\
+Flat regressor (PCA + MLP) & $-5.1$ [$-5.7$, $-4.5$] & $-122\%$ & $-3.0$ [$-3.8$, $-2.4$] & $-43\%$ \\
+Per-unit, weight loss only$^\dagger$ & $-1.5$ [$-2.1$, $-0.9$] & $-35\%$ & $-1.3$ [$-1.6$, $-0.9$] & $-18\%$ \\
+Per-unit + functional loss$^\dagger$ & $+0.30$ [$+0.12$, $+0.48$] & $+7\%$ & $+0.50$ [$+0.26$, $+0.76$] & $+7\%$ \\
+Fine-tune source, 2048 images$^\dagger$ & $+0.21$ [$+0.11$, $+0.32$] & $+5\%$ & $+1.92$ [$+1.60$, $+2.25$] & $+27\%$ \\
+Fine-tune source, whole pool$^\dagger$ & $+1.09$ [$+0.86$, $+1.33$] & $+26\%$ & $+3.15$ [$+2.60$, $+3.75$] & $+45\%$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{Diagnostics at the same size jumps. Steps are fine-tuning steps to come within 0.5 points of the true target; negative means the prediction is faster.}
+\label{tab:diag}
+\small
+\begin{tabular}{p{4.0cm}cc}
+\toprule
+ & MNIST & CIFAR-10 \\
+\midrule
+Noise share $\rho$ & 0.18 & 0.54 \\
+Cosine, two same-init targets & 0.91 & 0.64 \\
+Accuracy peaks on true path at & $\alpha\!\approx\!1.1$ & $\alpha\!\approx\!0.9$ \\
+Weight-change specificity $\gamma$, functional regressor & $+0.49$ & $+0.20$ \\
+Output-change specificity: regressor / fine-tuning & $0.01$ / $0.09$ & $0.10$ / $0.27$ \\
+Warm start vs fine-tuned source & $-338$ & $-80$ \\
+Warm start vs mean-shift start & $-191$ & $+16$ (n.s.) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{In plain words.}
+\begin{enumerate}
+  \item \textbf{Copying is hard to beat.} Every predictor trained on weight error loses to it at every size pair, on both datasets. More training networks stop helping after about 50 seeds (the loss levels off near $-5$ points on MNIST). Only function-space supervision plus tuning reaches slightly above copying.
+  \item \textbf{Most similarity comes from the shared start.} With shared initialisation, source and target have cosine similarity $0.74$. With independent initialisation it falls to $0.0001$. Aligning hidden units restores it to $0.37$, but accuracy is still lost, so alignment is not the missing piece.
+  \item \textbf{Closer weights do not mean a better network.} Several predictors lowered weight error and raised cosine while accuracy fell, as Proposition~\ref{prop:fisher} allows. Shrinking a predicted residual never helped.
+  \item \textbf{Function-space supervision helps.} Adding the output-matching loss moves the per-unit predictor from clearly below copying to slightly above it (Table~\ref{tab:main}).
+  \item \textbf{The accuracy gain does not depend on whose model teaches.} Replacing the true target by \emph{another seed's} target as the teacher leaves it unchanged ($+0.30$ against $+0.29$ on MNIST, out-of-bag bootstrap over 50 seeds).
+  \item \textbf{The predictor is seed-specific in weights, barely in behaviour.} Its predicted weight change has cosine $0.53$ with its own seed's true change and $0.04$ with another's on MNIST ($0.22$ and $0.02$ on CIFAR-10). This gap is far above mean shift's zero and comes entirely from the weight loss, since the other-seed teacher leaves it unchanged. But the predicted change in the network's \emph{outputs} is only weakly seed-specific (gap $0.01$ on MNIST, $0.10$ on CIFAR-10), against $0.09$ and $0.27$ for plain fine-tuning. The specificity the regressor finds lies in directions the network barely feels (Proposition~\ref{prop:fisher}); what it lacks is the part that depends on the new data (Proposition~\ref{prop:floor}).
+  \item \textbf{New data is the missing ingredient.} Fine-tuning the source on the whole pool for up to 200 steps closes 26\% of the gap on MNIST and 45\% on CIFAR-10. A weights-only predictor closes 7\%.
+  \item \textbf{History along the size axis does not help.} Giving the predictor the 10k, 20k and 30k models, or the 20k, 30k and 40k models, to forecast the larger one was worse than giving it only the latest model in all four settings ($-0.08$ against $+0.01$ points on MNIST, $-2.06$ against $-1.06$ on CIFAR-10, for the first history), and linear extrapolation also lost to copying. The history does carry weight-space signal: extrapolation has the best cosine and weight MSE of any method, again without an accuracy gain. The hyperparameters were not re-tuned for the wider input.
+  \item \textbf{The true direction is benign.} Accuracy rises smoothly along the straight path from source to true target on both datasets (Table~\ref{tab:diag}). The difficulty is the direction, not the step size.
+  \item \textbf{Predictions make a useful starting point on MNIST.} Continuing training from the prediction reaches the target accuracy about 340 steps sooner than from a briefly fine-tuned source and 190 sooner than from a mean-shift start. On CIFAR-10 it beats the source but not the mean-shift start.
+\end{enumerate}
+
+\section{Questions, and where they stand}
+\label{sec:questions}
+
+\begin{itemize}
+  \item \textbf{Q1. Can a weights-only predictor beat copying?} Barely ($\kappa\approx 7\%$ after tuning), and not fine-tuning.
+  \item \textbf{Q2. Is the limit the number of training networks?} No: the loss plateaus from 50 to 200 seeds.
+  \item \textbf{Q3. Do initialisation and unit order explain it?} Shared initialisation carries the similarity; alignment does not help accuracy.
+  \item \textbf{Q4. Is the objective to blame?} Partly. Function-space supervision helps. Its accuracy gain does not depend on the teacher's seed, and the predictor is seed-specific in weights but barely in behaviour.
+  \item \textbf{Q5. Which side information closes the gap?} The history along the size axis does not. New data helps most, through fine-tuning. A learned update from a summary of the new data is \emph{open}.
+  \item \textbf{Q6. Are predictions a useful initialiser?} Yes on MNIST, equivocal on CIFAR-10.
+\end{itemize}
+
+\section{Proposed work}
+\label{sec:plan}
+
+Each item names the information given to the predictor and the bar it must clear. The bar is always \emph{tuned fine-tuning with the same data budget}, because that is what a practitioner could do instead.
+
+\paragraph{WP1: History along the size axis (tested; reopen only if re-tuned).} Tested in four settings, it did not help (Section~\ref{sec:evidence}). One point is open: the history input is three times wider and was not re-tuned. A small re-tuned test, with the same validation protocol, would settle whether the negative result is real or a tuning artefact.
+
+\paragraph{WP2: A learned update from the new data.} Give the predictor gradient statistics from a small sample of $Z$, which makes it a learned optimiser \cite{andrychowicz2016learning}. Success: more of the gap closed than fine-tuning with the same sample, at lower cost. Proposition~\ref{prop:floor} says this is where gains can come from; the bar from Table~\ref{tab:main} is $\kappa = 27\%$ on CIFAR-10 with 2048 images. Add a contrastive term in the manner of Saturn \cite{petersen2026saturn}: the predicted change in outputs of seed $i$ should be closer to seed $i$'s true change than to the changes of other seeds at the same size pair. The specificity measure shows headroom ($0.01$ to $0.10$ for the regressors against $0.09$ to $0.27$ for fine-tuning), so we run it on CIFAR-10 first.
+
+\paragraph{WP3: Forecast events, not weights.} Following Saturn's move from values to events \cite{petersen2026saturn}, define per-image events about the larger network (gained, flipped, lost) and forecast them from the source and the image, scored by AUROC against the source's own confidence at several lead times (target sizes). It needs no new network training. Success: an AUROC above the confidence baseline on both datasets. If it is not, the weights add nothing beyond the source's confidence, and this direction is closed.
+
+\paragraph{WP4: Warm starts.} The brief fine-tune and the mean-shift start are now controls we have run. Still to run: a warm start from a predictor trained with the other seed's teacher, to see whether the gain needs target-specific information. Report steps and compute, including the cost of applying the predictor. Success: a consistent saving on both datasets. At present it holds on MNIST and ties the mean-shift start on CIFAR-10.
+
+\paragraph{WP5: Generality.} More datasets, widths, depths, and a small CNN. For each, measure $\rho$ first. Our hypothesis is that $\rho$ predicts difficulty: low-noise settings such as MNIST should be where prediction pays off.
+
+\paragraph{WP6: Experience across tasks.} Train one predictor on many datasets and initialisations and test it on held-out datasets, in the spirit of weight-space foundation models \cite{knyazev2026theta}. A cheap source of tasks is a synthetic zoo of teacher networks with controlled width, label noise and class overlap, evaluated with MNIST and CIFAR-10 \emph{withheld}, as Saturn withholds dynamics families from pretraining. This is the route by which a weights-only predictor could learn a general rule for what more data does.
+
+\paragraph{WP7: Statistics.} Raise the number of test seeds above 10, use nested splits for tuning, and report $\kappa$ with intervals everywhere. Add the fraction of held-out seeds on which each predictor beats copying, since a mean can hide a minority of seeds.
+
+\section{Risks and limits}
+\label{sec:risks}
+
+\begin{itemize}
+  \item \textbf{Small, controlled setting.} One 64-unit MLP per dataset on two image tasks. The conclusions say nothing yet about deeper networks or other tasks, which is the purpose of WP5 and WP6.
+  \item \textbf{Intervals are over seeds only.} They do not cover other datasets, architectures, or recipes, and the tuned test uses 10 seeds, so intervals there are wide.
+  \item \textbf{Same-init proxy.} The noise share $\rho$ is an estimate that conditions on a shared initialisation and not on $w_n$.
+  \item \textbf{Function-space training needs the target.} The teacher is a real network from a training seed, so the predictor learns from many source--target pairs and is not a one-shot method for a new problem.
+  \item \textbf{Hardware.} CPU and GPU zoos agree within $0.01$ accuracy points but are not bit-identical.
+\end{itemize}
+
+\section{Expected contributions}
+\label{sec:contrib}
+
+\begin{enumerate}
+  \item A clear problem statement with one comparable score ($\kappa$, the fraction of the gap closed) and a strong default baseline (fine-tuning).
+  \item A short theory of what weights alone can teach: a floor on the error (Proposition~\ref{prop:floor}), a way to measure the unavoidable part ($\rho$), and a reason why weight and function errors disagree (Proposition~\ref{prop:fisher}). It comes with measurements that separate the pieces: the true path, the noise share, and seed-specificity in weights versus in behaviour.
+  \item An empirical map, on two datasets, of which ideas help: shared initialisation, alignment, more data, function-space supervision, warm starts.
+  \item A tested answer, positive or negative, to which side information makes weight prediction worthwhile.
+\end{enumerate}
+
+Whatever the outcome, results are reported with their uncertainty. A negative result is itself useful: it states the bar that future claims about predicting weights must clear.

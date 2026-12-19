@@ -1,0 +1,12 @@
+An NVIDIA GPU may be present on this machine, but a CUDA-enabled jaxlib is not installed. Falling back to cpu.
+10000->20000 lam=0.5 accuracy diff -0.0021
+10000->30000 lam=0.5 accuracy diff -0.0047
+10000->40000 lam=0.5 accuracy diff -0.0084
+10000->60000 lam=0.5 accuracy diff -0.0122
+20000->30000 lam=0.5 accuracy diff -0.0005
+20000->40000 lam=0.5 accuracy diff -0.0016
+20000->60000 lam=0.5 accuracy diff -0.0031
+30000->40000 lam=0.5 accuracy diff -0.0001
+30000->60000 lam=0.5 accuracy diff -0.0005
+40000->60000 lam=0.5 accuracy diff -0.0004
+wrote results/shrinkage.md

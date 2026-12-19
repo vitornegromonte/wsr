@@ -1,0 +1,87 @@
+\section{Introduction}
+\label{sec:intro}
+
+Neural networks are usually trained from scratch, or fine-tuned, for each new dataset. A growing line of work treats the weights of trained networks as a data modality in their own right, so that a model can be analysed, compared, or generated from its weights \cite{schurholt2022hyper,navon2023equivariant,knyazev2026theta}. We ask a narrower question. Suppose we know the weights of a network trained on a small dataset. Can a learned map predict the weights of the same architecture trained on a larger dataset, without training it?
+
+We study this for a fixed family of one-hidden-layer MLPs on MNIST. The dataset sizes are $M = \{10\text{k}, 20\text{k}, 30\text{k}, 40\text{k}, 60\text{k}\}$. The headline question is the jump from $10\text{k}$ to $60\text{k}$. The intermediate pairs show whether the mapping behaves as a trajectory or only works for one jump.
+
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Fast weight programmers.} A slow network can generate the weights of a fast network as a function of its input, and learn to do so by gradient descent. Schmidhuber introduced this idea in the early 1990s \cite{schmidhuber1992fast}, and Schlag, Irie and Schmidhuber showed that linearised Transformers are fast weight programmers \cite{schlag2021linear}. Our regressor is a fast-weight-programmer-style map with one difference: the input is the weight vector of a model trained on a dataset, and the output is the weight vector of the same architecture trained on a larger dataset. The slow network therefore receives weights as data, not a sequence of observations.
+
+\paragraph{Hypernetworks and weight generation.} Hypernetworks generate the weights of a target network from an embedding \cite{ha2017hypernetworks}. Hyper-representations learn embeddings of model weights, and generative models sample unseen weights from them \cite{schurholt2022hyper}. Equivariant architectures respect the symmetries of weight space \cite{navon2023equivariant}.
+
+\paragraph{Predicting checkpoints.} Generative models of checkpoints predict how weights change over training \cite{peebles2022learning}. This is the closest precedent to our setting. Their predictions condition on the training time, and the source and target lie on one training trajectory. Our source and target come from different dataset sizes, and the target is a separate training run.
+
+\paragraph{Permutation symmetry.} Models trained from different starts can differ by a reordering of hidden units. Git Re-Basin aligns such models before merging or comparing them \cite{ainsworth2023git}. We use the same idea as a control (Section~\ref{sec:approach}).
+
+\paragraph{Weight-space foundation models.} Theta learns a latent space of neural network weights from 50{,}000 open-weight models \cite{knyazev2026theta}. Its reported results are reconstruction and refinement of single networks, and latent optimisation of a network toward a task. They do not address prediction across dataset sizes.
+
+\paragraph{Weight-space programming.} Large language models can read and edit network weights directly, guided by a natural-language specification \cite{takehi2026weightspace}. Forward-only analytic editing can replace the LLM for many of these edits \cite{yao2026forward}. This shows that weights can be manipulated without gradient descent, but it does not learn a map between models trained on different data.
+
+\section{Approach}
+\label{sec:approach}
+
+\paragraph{Model zoo.} For each size $n \in M$ and each seed $s \in \{0, \dots, 49\}$ we train a 784--64--10 MLP on a nested subset of size $n$. Subsets are prefixes of a single permutation, so $10\text{k} \subset 20\text{k} \subset \dots \subset 60\text{k}$ by construction. Training uses Adam, five epochs, and batch size 128. The implementation is in JAX, with \texttt{vmap} over seeds.
+
+\paragraph{Shared initialisation.} Seed $s$ uses the same initial weights at every size. This makes models with the same seed start from a common point, which is the analogue of fine-tuning from a shared checkpoint. We also run an independent-initialisation control, in which each $(s, n)$ pair starts from its own random weights.
+
+\paragraph{Prediction target.} The regressor predicts the residual $\Delta = w_{\text{tgt}} - w_{\text{src}}$ rather than $w_{\text{tgt}}$ directly. Under shared initialisation the source already carries most of the target, so the change is what needs learning.
+
+\paragraph{Regressor.} Principal component analysis (PCA), fitted on training seeds, compresses source and target residuals. A small MLP maps source coefficients to target coefficients, and the prediction is decoded back to full weight vectors. We also use a ridge regressor in dual form, and a constant mean shift as learned and unlearned references.
+
+\paragraph{Floors and references.}
+\begin{itemize}
+  \item \emph{Identity}: predict the source weights unchanged. Any method must beat this.
+  \item \emph{Random initialisation}: a fresh random network at the target architecture, averaged over ten draws. This is the chance floor.
+  \item \emph{Cross-seed floor}: a target model predicting a different seed's target model. This is the noise between two equally good networks.
+  \item \emph{Mean shift}: the source plus the average residual over training seeds.
+\end{itemize}
+
+\paragraph{Permutation alignment.} Before computing residuals, each target's hidden units are matched to the source's by a Hungarian assignment on incoming weights, and the target is permuted accordingly. This does not change the target's function, which we verify, and it targets the permutation hypothesis below.
+
+\paragraph{Splits and uncertainty.} Models are split by seed, never by pair. The held-out test set is the last 20\% of seeds. Uncertainty comes from a paired out-of-bag bootstrap over seeds. Each resample fits on the drawn seeds and scores on the seeds it did not draw. We report intervals for each method minus identity. Functional accuracy is measured on MNIST's 10k test set.
+
+\paragraph{Metrics.} Weight-space mean squared error and cosine similarity are reported alongside functional test accuracy. Accuracy is the primary metric, because different weights can compute the same function.
+
+\section{Hypotheses}
+\label{sec:hypotheses}
+
+\begin{description}
+  \item[H1 (seed noise).] Two equally good models differ about as much as source and target do, so nothing predicts the target beyond its mean.
+  \item[H2 (systematic shift).] The average change from $10\text{k}$ to $60\text{k}$ is consistent, and per-seed detail is noise.
+  \item[H3 (permutation).] Hidden units are reordered between runs, so residuals are scrambled. Aligning units before computing residuals should change the conclusions.
+  \item[H4 (data limit).] Forty training pairs cannot fit a mapping between 50{,}890-dimensional spaces. The regressor's gap to identity should shrink as the number of seeds grows.
+\end{description}
+
+\section{Results so far}
+\label{sec:results}
+
+The zoo behaves as expected: mean test accuracy rises from $92.3\%$ at $10\text{k}$ to $96.5\%$ at $60\text{k}$. Random initialisation gives $9.1\% \pm 2.0\%$, which confirms the evaluation pipeline.
+
+\paragraph{Learned methods do not beat identity.} For $10\text{k} \to 60\text{k}$ with shared initialisation, identity keeps the source accuracy of $92.3\%$. The learned regressor reaches $87.2\%$, a difference of $-5.1$ points with a 95\% interval of $[-5.7, -4.6]$. Ridge and mean shift are similar. The interval excludes zero for every method at every pair. The result holds on two hardware platforms, with differences below $0.2$ points.
+
+\paragraph{Mean shift is as harmful as the learned methods.} A constant average change costs about as much accuracy as the learned residuals, so the regressor adds nothing beyond the constant.
+
+\paragraph{Shared initialisation carries the similarity.} Under shared initialisation, the same-seed pair has cosine similarity $0.74$ at $10\text{k} \to 60\text{k}$, against $0.01$ for different-seed pairs. Under independent initialisation, identity has cosine $0.0001$, and the learned methods reach accuracy about $6$--$7$ points below identity. All of the weight-space similarity in the shared setting therefore comes from the common starting point, not from anything the regressor learns.
+
+\paragraph{Permutation alignment does not change the shared-init result.} With shared initialisation the regressor's accuracy gap is $-5.12$ points after alignment, against $-5.11$ before. Shared initialisation already keeps hidden units aligned, so there is nothing for alignment to correct.
+
+\paragraph{Shrinking the residual does not help.} We predict $w_{\text{src}} + \lambda\Delta$ for $\lambda \in \{0, 0.25, 0.5, 0.75, 1\}$. Accuracy decreases monotonically in $\lambda$ at every pair, and no $\lambda > 0$ has an interval above zero. At $10\text{k} \to 60\text{k}$ the cost is $-0.3$ points at $\lambda = 0.25$ and $-5.1$ points at $\lambda = 1$. At small $\lambda$, cosine similarity improves slightly while accuracy falls, so weight-space closeness does not translate into a working network.
+
+\section{Further results and open questions}
+\label{sec:open}
+
+\paragraph{Alignment.} Permutation alignment leaves the shared-initialisation result unchanged. Under independent initialisation it raises identity's cosine similarity from $0.0001$ to $0.37$, but the accuracy loss remains (about $5.7$ points for the flat regressor). Alignment restores weight-space similarity without creating a signal that transfers to accuracy.
+
+\paragraph{Per-unit regressor.} Sharing a small network across hidden units, with a zero-initialised residual head, improves weight-space error and cosine at most size pairs. Accuracy is still lost at every pair, by about $4.6$ points at $10\text{k} \to 60\text{k}$, and the loss grows with the size gap.
+
+\paragraph{Variants.} Two changes were tested at $10\text{k} \to 60\text{k}$. A distillation loss, which matches the predicted network's logits on unlabelled training images to the target's, reduces the accuracy loss to $1.5$ points. Conditioning on the source and target sizes, trained over a 5k-step grid, reduces it to $3.3$ points. Neither reaches copying the source, but the functional loss is the largest improvement so far.
+
+\paragraph{Open questions.} Combining the two variants, and tuning the distillation weight and probe size, is the next step. A learning curve over $\{10, 25, 50, 100, 200\}$ seeds addresses the data-limit hypothesis (H4) and has not been run. A second dataset, such as Fashion-MNIST, would test whether these results depend on MNIST.
+
+\section{Contribution}
+\label{sec:contribution}
+
+This is a negative result, reported with uncertainty. In this setting, a learned regressor from small-data weights to large-data weights does not improve on copying the source. Most of the similarity between models comes from shared initialisation. Floors, bootstrap intervals, a single-seed pair matrix, and two hardware platforms support the conclusion.

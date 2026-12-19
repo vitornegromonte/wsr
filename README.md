@@ -1,247 +1,235 @@
 # Weight Space Regressor
 
-A proof of concept asking whether a regressor can predict the weights of an MLP
-trained on 60k samples from the weights of one trained on 10k samples.
-
-Dataset sizes under test: **M = {10k, 20k, 30k, 40k, 60k}**. The headline
-question is **10k → 60k**. The other pairs show whether the mapping behaves as a
-trajectory or only works for one jump.
+Can a learned model predict the weights of a network trained on many samples from the
+weights of the same network trained on few? We study this in a controlled testbed:
+one-hidden-layer MLPs on **MNIST** (sizes 10k to 60k) and **CIFAR-10** (10k to 50k), 50
+seeds per size, always compared against the simplest baseline, *copying the small-data
+network unchanged*.
 
 Stack: JAX, Flax (models), Optax (optimisation), jaxtyping (shape annotations),
 Hypothesis (property tests), uv (environment).
 
+Every experiment, its setup, and its output file are logged in
+[`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md). The research framing is in
+[`docs/research_proposal.tex`](docs/research_proposal.tex).
+
 ## Results
 
-Full tables: [`results/results.md`](results/results.md) and
-[`results/results.json`](results/results.json). See
-[Reading the results](#reading-the-results) for how to interpret them.
+Largest size jump: MNIST 10k → 60k and CIFAR-10 10k → 50k. Accuracy gained over copying the
+source (δ, points, 95% CI) and the **fraction of the accuracy gap closed** (κ; copying is 0,
+perfect prediction is 1). The ceiling is 4.2 points on MNIST and 7.0 on CIFAR-10.
 
-**Headline (10k → 60k, 50 seeds, paired out-of-bag bootstrap):**
+| method | MNIST δ [CI] | κ | CIFAR-10 δ [CI] | κ |
+|---|---|---|---|---|
+| mean shift | −5.0 [−5.7, −4.3] | −120% | −2.5 [−2.9, −2.1] | −35% |
+| flat regressor (PCA + MLP) | −5.1 [−5.7, −4.5] | −122% | −3.0 [−3.8, −2.4] | −43% |
+| per-unit, weight loss only † | −1.5 [−2.1, −0.9] | −35% | −1.3 [−1.6, −0.9] | −18% |
+| per-unit + functional loss † | +0.30 [+0.12, +0.48] | +7% | +0.50 [+0.26, +0.76] | +7% |
+| fine-tune source, 2048 images † | +0.21 [+0.11, +0.32] | +5% | +1.92 [+1.60, +2.25] | +27% |
+| fine-tune source, whole pool † | +1.09 [+0.86, +1.33] | +26% | +3.15 [+2.60, +3.75] | +45% |
 
-- **No learned method beats identity.** Ridge, the regressor, and mean shift are
-  all worse than copying the 10k weights. On functional accuracy the 95% intervals
-  for every method exclude zero, at every pair. For the regressor it is
-  −5.1 points [−5.7, −4.5].
-- **Mean shift is as bad as the learned methods.** Adding a constant average
-  change hurts accuracy by about as much as the learned residuals do. The
-  learned regressor offers no gain over it.
-- **Shared initialisation is most of the similarity.** Same-seed pairs have
-  cosine 0.74 at 10k → 60k. Different-seed pairs have cosine 0.01 and weight MSE
-  about three times higher. Yet the residual that remains is not predictable from
-  the source weights with this data.
-- **Floors are sane.** Random init gives 9.1% accuracy (chance). The cross-seed
-  floor is 92–96% accuracy, the same level as the source models.
+† held-out seeds 40–49, with hyperparameters tuned on other seeds. The other rows use the
+out-of-bag bootstrap over 50 seeds.
 
-Interpretation against the hypotheses:
+**What we found**
 
-- **H1 (seed noise dominates):** partly supported. Within-seed differences are
-  small, but the residual is not learnable from the source.
-- **H2 (only a systematic shift is learnable):** not supported. The mean shift is
-  no better than the learned regressor, so there is no extra signal beyond the
-  constant.
-- **H3 (permutation misalignment):** not tested yet.
-- **H4 (too few pairs):** not tested yet. This is the planned learning curve.
+- **Copying is hard to beat.** Predictors trained to match weights lose to it at every size
+  pair, on both datasets. More training networks stop helping after about 50 seeds.
+- **Most similarity comes from the shared initialisation.** Source–target cosine is 0.74
+  with shared init and 0.0001 with independent init. Aligning hidden units restores 0.37,
+  but accuracy is still lost.
+- **Closer weights do not mean a better network.** Predictors lowered weight error while
+  accuracy fell. Supervising the predictor on the network's *outputs* (distillation) is the
+  change that helps, and tuned it lifts the predictor slightly above copying.
+- **But fine-tuning does as well or better.** On MNIST the tuned predictor and fine-tuning
+  are indistinguishable (10 test seeds); on CIFAR-10 fine-tuning is clearly better.
+- **The predictor is seed-specific in weights, barely in behaviour.** Cosine with its own
+  seed's true weight change is 0.53 against 0.04 for another seed (MNIST), but the change in
+  its *outputs* is only weakly seed-specific (gap 0.01, against 0.09 for fine-tuning).
+- **The history along the size axis does not help.** Giving the predictor the 10k, 20k and
+  30k models was worse than giving it only the latest one in all four settings tried.
+- **The missing ingredient is the new data.** Order noise is 18% (MNIST) and 54% (CIFAR-10)
+  of the source–target distance. Accuracy rises smoothly along the true path from source to
+  target. Fine-tuning on the whole pool for ≤200 steps closes 26% and 45% of the gap.
+- **Warm start.** Continuing training from the prediction reaches the target accuracy 338
+  steps sooner than from a briefly fine-tuned source on MNIST (80 on CIFAR-10), and 191
+  sooner than from a mean-shift start on MNIST. On CIFAR-10 it ties the mean-shift start.
 
-**Residual shrinkage** (`results/shrinkage.md`): predict `source + λ · residual`
-for λ in {0, 0.25, 0.5, 0.75, 1}. Functional accuracy gets worse as λ grows at
-every pair. No λ > 0 has a confidence interval above zero for accuracy. So the
-best shrink factor is 0, which is identity. The residual carries no usable
-signal for accuracy at this scale.
-
-One mismatch is worth noting. At small λ (0.25), some weight-space metrics
-improve at a few pairs. Cosine rises at 10k → 60k, and weight MSE dips slightly.
-Accuracy still falls. Weight-space closeness does not translate into a working
-network, which is why functional accuracy is the metric to trust.
+Status of the original hypotheses: H1 (seed noise) partly supported; H2 (a systematic shift
+is learnable) not supported; H3 (permutation misalignment) not supported for accuracy; H4
+(too few training pairs) not supported beyond about 50 seeds; H5 (weight-versus-function
+objective) supported, but the gain does not beat fine-tuning; H6 (predictions as an
+initialiser) supported on MNIST, equivocal on CIFAR-10.
 
 ## Quick start
 
 Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone <this repo> && cd weight-space
+git clone https://github.com/vitornegromonte/wsr && cd wsr
 uv sync
 uv run python -c "import jax; print(jax.devices())"   # confirm the device
 
-# 1. Train the model zoo (50 seeds × 5 sizes). About 12 min on an 8-core CPU.
+# 1. Train the model zoo (50 seeds x 5 sizes). About 12 min on an 8-core CPU, 20 s on a GPU.
 uv run python -m weight_space.train_zoo --seeds 50 --epochs 5 --out results/zoo
 
-# 2. Evaluate every source → target pair with floors and intervals.
-#    About 2 h on an 8-core CPU. Resumable: finished pairs are kept in results/parts/.
+# 2. Every source -> target pair, with floors and intervals. About 2 h on CPU, 10 min on a GPU.
+#    Resumable: finished pairs are kept in results/parts/.
 uv run python -m weight_space.run_experiment
 ```
 
-On a machine with an NVIDIA GPU, install the CUDA build of JAX with
-`uv add "jax[cuda12]"`. Without it, JAX runs on CPU, which is enough for this
-project but slower for zoo training.
+**CIFAR-10.** Set `WS_DATASET=cifar10` for every command (sizes become 10k to 50k, the
+headline pair 10k → 50k). Prepare the data once; the script verifies the archive's published
+MD5 and parses it with a restricted unpickler:
 
-To force a full recomputation of stage 2, delete `results/parts/`.
+```bash
+uv run python -I -m weight_space.prepare_cifar10 --download-dir /path/to/new/empty/dir
+WS_DATASET=cifar10 uv run python -m weight_space.train_zoo --out results/zoo_cifar
+```
 
-## Research questions and hypotheses
+**GPU.** Install the CUDA build of JAX with `uv add "jax[cuda12]"`. When several JAX
+processes share one GPU, set `XLA_PYTHON_CLIENT_PREALLOCATE=false`; otherwise the first
+reserves most of the memory and the others fail to start.
 
-The experiment is designed to tell apart several explanations for a negative
-result, so each has a measurable prediction.
+**Experiment entry points** (each accepts `--zoo` and `--out`; see `docs/EXPERIMENTS.md`):
 
-| # | Hypothesis | What would support it |
-|---|---|---|
-| H1 | **Seed noise dominates.** Two equally good 60k models differ about as much as 10k and 60k do, so nothing predicts the target beyond its mean. | The cross-seed floor is close to the source→target distance. |
-| H2 | **Only a systematic shift is learnable.** The average 10k → 60k change is consistent, but per-seed detail is noise. | Mean-shift beats identity, and the learned regressor does not beat mean-shift. |
-| H3 | **Permutation misalignment hides the signal.** Hidden units are reordered between runs, so residuals are scrambled. | Aligning units before computing residuals changes the conclusions. *(Not yet implemented.)* |
-| H4 | **Too few pairs.** Forty training pairs cannot fit a 50k-dimensional mapping. | The regressor's gain over identity grows with the number of seeds. *(Planned learning curve.)* |
-
-Random-init and cross-seed floors bound what any method can reasonably achieve.
+```bash
+uv run python -m weight_space.shrinkage                    # E3  residual shrinkage
+uv run python -m weight_space.unit_experiment              # E6  per-unit regressor
+uv run python -m weight_space.variants_experiment --arm functional   # E7  base | functional | size | combined
+uv run python -m weight_space.learning_curve               # E8  seed learning curve (200-seed zoo)
+uv run python -m weight_space.controls_experiment          # E9  fine-tune baselines
+uv run python -m weight_space.sweep_experiment             # E11 sweep, clean seed splits
+uv run python -m weight_space.tuned_baseline_experiment    # E11 tuned fine-tune baseline
+uv run python -m weight_space.h6_experiment                # E12/E15 warm start
+uv run python -m weight_space.diagnostics_experiment --mode interp   # E14 interp | noise | databudget
+uv run python -m weight_space.trajectory_experiment --history 10000 20000 30000   # E16
+uv run python -m weight_space.specificity_experiment       # E17 seed-specificity
+uv run python -m weight_space.run_experiment --align       # E5  aligned
+uv run python -m weight_space.train_zoo --independent-init --out results/zoo_indep   # E4
+```
 
 ## Method
 
-**Zoo.** For each size in M, train one MLP per seed on that size's subset.
-Seed `s` uses the same PRNG key for its initial weights at every size, so models
-with the same seed start from the same point. Each seed also has its own
-training subset and shuffling order.
+**Zoo.** For each size, train one MLP (784 or 3072 inputs → 64 → 10) per seed on that size's
+nested subset. Seed `s` uses the same initialisation at every size (shared init); the
+independent-init control gives each (seed, size) its own.
 
-**Prediction target.** The regressor predicts the residual `target − source`,
-not the target itself. With shared initialisation the source already carries
-most of the target, so the change is what needs learning.
+**Prediction target.** The regressor predicts the residual `target − source`.
 
-**Regressor.** PCA on source and target residuals (fit on training seeds), then a
-small MLP from source PCA coefficients to target PCA coefficients, decoded back
-to full weight vectors.
+**Regressors.**
 
-**Baselines and floors.**
+- *Flat*: PCA on source and residual, a small MLP between the codes.
+- *Per-unit*: each hidden unit (its incoming weights, bias and outgoing weights) is one
+  example; one small network, shared by all units, with a zero-initialised residual head so
+  the untrained predictor is exactly copying. Permutation-equivariant by construction.
+- *Variants of the per-unit regressor*: a functional (distillation) loss on unlabelled probe
+  images, size conditioning, and a history along the size axis (`trajectory`).
 
-| name | what it predicts | what it shows |
-|---|---|---|
-| identity | the source weights | the bar any method must clear |
-| mean shift | source + mean residual over training seeds | whether a constant change is enough |
-| ridge | linear residual map (dual form) | a simple learned map |
-| random init | fresh random init at the target architecture, mean of 10 | the chance floor |
-| cross-seed floor | a different seed's target model | noise between equally good models |
+**Baselines and floors.** Copying (identity), mean shift, ridge, tuned fine-tuning of the
+source, a random-init floor, and a cross-seed floor.
+
+**Controls and diagnostics.** Teacher ablation (another seed's model as the teacher),
+alignment, a warm-start test with brief-fine-tune and mean-shift controls, and four
+diagnostics: accuracy along the true source→target path, the order-noise share of the
+source–target distance, a data-budget curve for fine-tuning, and seed-specificity of the
+predicted change (in weights and in outputs).
 
 ## What is held out
 
 | data | used for | held out from |
 |---|---|---|
-| MNIST train pool (60k) | training subsets, nested 10k ⊂ 20k ⊂ … ⊂ 60k | — |
-| MNIST test (10k) | functional accuracy only | all training, always |
-| test seeds (last 20% of seeds) | point metrics | training of any method |
+| training pool (60k MNIST, 50k CIFAR-10) | nested training subsets; unlabelled probe images | — |
+| test set (10k) | functional accuracy only | all training, always |
 | out-of-bag seeds (per resample) | bootstrap scores | the fit for that resample |
+| validation seeds 30–39 | choosing hyperparameters | fitting (seeds 0–29) |
+| test seeds 40–49 | the final tuned number | all tuning |
 
-Models are split by seed, never by pair: a seed's models at every size are
-either all in training or all held out.
+Models are split by seed, never by pair.
 
-## Metrics
+## Metrics and uncertainty
 
-- **Weight MSE** and **cosine similarity** to the true target weights.
-- **Functional accuracy:** test accuracy of the predicted network on MNIST's
-  10k test set. This is the most important metric, because different weights can
-  compute the same function.
-
-## Uncertainty
-
-**Paired out-of-bag bootstrap over seeds.** Each resample draws seeds with
-replacement, fits on those, and scores on the seeds it did not draw. The reported
-quantity is `method − identity` on out-of-bag seeds, so shared test seeds are not
-double-counted. The interval is the 2.5–97.5 percentile range over resamples
-(95%).
-
-Resample counts: 300 for mean shift and ridge, 100 for the regressor.
-
-**Single-seed matrix.** Every source-seed × target-seed pair for a size pair. The
-diagonal (shared init) and off-diagonal (different init) are summarised
-separately, which shows directly how much shared initialisation helps.
+Weight MSE and cosine to the true target weights, and **functional accuracy** (the metric
+that matters, since different weights can compute the same function). Intervals are 95%
+paired out-of-bag bootstrap intervals over seeds on `method − identity`: each resample fits on
+the seeds it draws and scores on the seeds it did not. Held-out-seed rows use a plain
+bootstrap over the 10 test seeds, so their intervals are wide.
 
 ## Reading the results
 
-`results/results.md` has four sections:
-
-1. **Point metrics on the seed split.** One row per method per pair, measured on
-   the held-out 20% of seeds. Easy to compare, but based on only ~10 seeds.
-2. **Bootstrap: method minus identity (95% CI).** Read these first. A
-   difference is meaningful only when its interval excludes zero.
-   - Weight MSE: **positive means worse** than identity.
-   - Cosine and accuracy: **positive means better**.
-3. **Single-seed pair matrix.** Diagonal versus off-diagonal means, per metric.
-4. **Floors per target size.** Random init and cross-seed floor for each size.
-
-Results are read against the floors. A method that beats identity but not the
-cross-seed floor is still well below what two equally good models achieve
-against each other.
+`results/results.md` has four sections: point metrics on the held-out seeds; the bootstrap
+`method − identity` (read this first; weight MSE positive = worse, cosine and accuracy
+positive = better); the single-seed pair matrix (shared versus different init); and the
+random-init and cross-seed floors. The other tables are listed in `docs/EXPERIMENTS.md`.
 
 ## Layout
 
 ```
 src/weight_space/
-  data.py            MNIST loading; nested subsets
-  models.py          Flax MLP (784 → 64 → 10, 50,890 parameters)
-  weights.py         pytree ⇄ flat weight vector
-  train_zoo.py       vmap-trained zoo, shared init per seed
-  evaluate.py        metrics, identity and ridge baselines, seed split
-  regressor.py       PCA on both sides + small MLP regressor
-  baselines.py       random-init and cross-seed floors, mean shift
-  bootstrap.py       paired out-of-bag bootstrap over seeds
-  pair_matrix.py     all source-seed × target-seed pairs for one size pair
-  run_experiment.py  full experiment and results writer
+  config.py              dataset switch (WS_DATASET): sizes, input size, headline pair
+  data.py                MNIST / CIFAR-10 loading, nested subsets
+  models.py, weights.py  Flax MLP; pytree <-> flat weight vector
+  train_zoo.py           vmap-trained zoo; shared or independent init; --shuffle-offset
+  evaluate.py            metrics, identity and ridge baselines, seed split
+  regressor.py           flat PCA + MLP regressor
+  unit_regressor.py      per-unit regressor
+  variants.py            functional-loss and size-conditioned variants
+  trajectory.py          history-conditioned forecaster, linear extrapolation
+  align.py               hidden-unit permutation alignment
+  finetune.py            parallel fine-tuning and accuracy curves
+  baselines.py, bootstrap.py, pair_matrix.py
+  *_experiment.py        runners for each experiment (see Quick start)
+  prepare_cifar10.py     verified CIFAR-10 download and conversion
 
-tests/               pytest and Hypothesis property tests
-results/             zoo weights, tables, logs, per-pair cache (results/parts/)
+tests/                   pytest and Hypothesis property tests
+docs/                    EXPERIMENTS.md (log), research_proposal.tex, research_concept.tex, references.bib
+results/                 local-run tables and logs
+results_gpu/, results_remote/   tables from the GPU runs (markdown and JSON only)
 ```
 
 ## Reproducibility
 
-- **Versions:** pinned in `uv.lock`. Key packages: jax 0.12.1, flax 0.12.12,
-  optax 0.2.9, Python 3.12.
-- **Seeds:** all randomness is keyed. Zoo seeds are `0..49`; random-init seeds
-  start at `10_000_000`, so they never overlap with zoo keys; bootstrap uses a
-  fixed generator seed.
-- **Determinism:** repeated runs on the same machine produce the same zoo. I have
-  not verified that CPU and GPU runs match bit-for-bit, so compare results only
-  across runs on the same hardware.
+- **Versions** are pinned in `uv.lock` (jax 0.12.1, flax 0.12.12, optax 0.2.9, Python 3.12).
+- **Seeds**: zoo seeds are `0..49`; random-init seeds start at `10_000_000`; bootstrap uses
+  fixed generator seeds.
+- **Not in the repository**: trained zoo weights (`results*/zoo*/`) and the CIFAR-10 archive
+  (`data/cifar10.npz`). Regenerate them with the commands above. CPU and GPU zoos agree to
+  within 0.01 accuracy points but are not bit-identical.
+- **Method changes**: the covariance PCA (E7 onward) gives the same subspace as the earlier
+  SVD and reproduces its result within the intervals.
 
 ## Tests
 
 ```bash
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
-uv run ty check
+uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run ty check
 ```
 
-The Hypothesis tests recompile JAX for each new shape, so the full suite takes a
-few minutes.
+The Hypothesis tests recompile JAX for each new shape, so the full suite takes a while on CPU.
 
 ## Limitations
 
-- **Small zoo.** 50 seeds per size leaves about 40 training pairs per regressor
-  fit. The result may reflect data limits rather than the method.
-- **One architecture, one dataset.** A single 784 → 64 → 10 MLP on MNIST. Nothing
-  here says anything about other architectures or datasets.
-- **Permutation symmetry is not handled.** Shared initialisation keeps hidden
-  units roughly aligned, but alignment is not implemented.
-- **Intervals reflect the seeds we have.** Bootstrap cannot add information about
-  seeds we did not train.
+- One architecture family (a 64-unit MLP) on two image datasets.
+- The tuned results use 10 held-out seeds, so intervals are wide, and the tuned predictor and
+  fine-tuning cannot be separated on MNIST.
+- Intervals cover seed-to-seed variation only, not other datasets, architectures or recipes.
+- The history-forecast result used hyperparameters tuned for the plain pair, not re-tuned.
 
 ## Glossary
 
-- **Zoo:** the set of trained models, one per seed per size.
-- **Seed:** an index that fixes a model's initial weights (shared across sizes),
-  its training subset, and its shuffling order.
-- **Shared init:** models with the same seed start from identical weights.
-- **Source / target:** the smaller-data model whose weights are the input, and
-  the larger-data model the regressor must predict.
-- **Residual (delta):** `target − source`.
-- **Identity:** predicting the source weights unchanged.
-- **Mean shift:** identity plus the average residual over training seeds.
-- **Floor:** a reference result that a method should clear, such as random init
-  or the cross-seed floor.
-- **Out-of-bag (OOB):** seeds not drawn in a bootstrap resample, used only for
-  scoring.
-- **PCA:** principal component analysis; compresses the 50,890-dimensional
-  weights to a few coordinates.
-- **Functional accuracy:** test accuracy of a model, as opposed to the distance
-  between its weights.
-- **Diagonal / off-diagonal:** in the pair matrix, entries with the same seed
-  (shared init) versus different seeds.
+- **Zoo**: the trained networks, one per seed per size. **Shared init**: the same seed starts
+  from identical weights at every size.
+- **Source / target**: the small-data network, and the larger-data one to predict.
+- **Identity**: copying the source. **Mean shift**: copying plus the average residual.
+- **κ**: the fraction of the accuracy gap (what real training on more data gains) that a
+  predictor closes.
+- **Noise share ρ**: the fraction of the source–target distance that is batch-order luck,
+  estimated from two same-init, same-data runs with different batch order.
+- **Seed-specificity**: whether a prediction is closer to its own seed's true change than to
+  another seed's.
+- **Out-of-bag (OOB)**: seeds not drawn in a bootstrap resample, used only for scoring.
 
 ## Status
 
-Implementation complete. Full experiment and residual-shrinkage check finished;
-results are in the Results section. Open items: permutation alignment (H3) and
-the seed learning curve (H4).
+Experiments E1–E17 are done and logged. Open: a predictor given a summary of the new data,
+a contrastive term on the change in outputs (see the `saturn-ideas` branch), an event-
+forecasting test, and a warm start from a predictor trained with another seed's teacher.

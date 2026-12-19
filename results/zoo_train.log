@@ -1,0 +1,6 @@
+An NVIDIA GPU may be present on this machine, but a CUDA-enabled jaxlib is not installed. Falling back to cpu.
+n=10000: weights (50, 50890), test acc mean=0.9230 min=0.9186
+n=20000: weights (50, 50890), test acc mean=0.9393 min=0.9332
+n=30000: weights (50, 50890), test acc mean=0.9493 min=0.9439
+n=40000: weights (50, 50890), test acc mean=0.9569 min=0.9516
+n=60000: weights (50, 50890), test acc mean=0.9648 min=0.9609

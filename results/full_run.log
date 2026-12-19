@@ -1,0 +1,17 @@
+An NVIDIA GPU may be present on this machine, but a CUDA-enabled jaxlib is not installed. Falling back to cpu.
+10000->20000 done
+10000->30000 done
+10000->40000 done
+10000->60000 done
+20000->30000 done
+20000->40000 done
+20000->60000 done
+30000->40000 done
+30000->60000 done
+40000->60000 done
+floor 10000 done
+floor 20000 done
+floor 30000 done
+floor 40000 done
+floor 60000 done
+wrote results/results.md
