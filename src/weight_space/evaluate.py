@@ -24,6 +24,7 @@ import jax.numpy as jnp
 import numpy as np
 from jaxtyping import Array
 
+from weight_space.align import align_zoo
 from weight_space.data import MnistSplits
 from weight_space.models import DEFAULT_HIDDEN, init_params
 from weight_space.regressor import fit_regressor
@@ -125,11 +126,15 @@ def evaluate_pair(
     tgt_n: int,
     splits: MnistSplits,
     ridge_alpha: float = 1e-3,
+    align: bool = False,
 ) -> dict[str, Metrics]:
     src, _ = load_zoo(zoo_dir, src_n)
     tgt, _ = load_zoo(zoo_dir, tgt_n)
     if src.shape != tgt.shape:
         raise ValueError("source and target zoos must share seeds and architecture")
+    if align:
+        # Same permutation as the bootstrap and mean-shift paths, so all metrics agree.
+        tgt = align_zoo(src, tgt)
     train_idx, test_idx = split_by_seed(src.shape[0])
     truth = tgt[test_idx]
     # Learn the residual (target - source): with shared init, the source already

@@ -79,3 +79,17 @@ def oob_bootstrap_diffs(
         for m in METRICS:
             out[m].append(float(np.mean(method[m] - ident[m])))
     return {m: np.asarray(v) for m, v in out.items()}
+
+
+def seed_bootstrap(
+    diffs: np.ndarray, n_resamples: int = 2000, seed: int = 0, level: float = 0.95
+) -> Interval:
+    """Percentile bootstrap of the mean of per-seed differences.
+
+    For methods with no fitting step (such as fine-tuning a source), the paired
+    quantity is simply ``method - identity`` per seed, resampled over seeds.
+    """
+    rng = np.random.default_rng(seed)
+    k = len(diffs)
+    means = np.array([diffs[rng.integers(0, k, size=k)].mean() for _ in range(n_resamples)])
+    return interval(means, level)

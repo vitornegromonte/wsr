@@ -3,7 +3,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from weight_space.data import SIZES, nested_indices, subset_indices
+from weight_space.data import DENSE_SIZES, SIZES, nested_indices, subset_indices
 
 seeds = st.integers(min_value=0, max_value=2**31 - 1)
 
@@ -41,4 +41,29 @@ def test_different_seeds_give_different_subsets() -> None:
 
 def test_unknown_size_is_rejected() -> None:
     with pytest.raises(ValueError):
-        subset_indices(15_000, 0)
+        subset_indices(12_500, 0)
+
+
+def test_dense_grid_is_nested() -> None:
+    for small, large in zip(DENSE_SIZES[:-1], DENSE_SIZES[1:], strict=True):
+        assert set(subset_indices(small, 5)) <= set(subset_indices(large, 5))
+    assert set(SIZES) <= set(DENSE_SIZES)
+
+
+def test_cifar_standardisation_is_accurate(tmp_path, monkeypatch) -> None:
+    # Regression test: float32 accumulation over millions of values gave a wrong mean.
+    from weight_space.data import load_cifar10
+
+    rng = np.random.default_rng(0)
+    x = rng.integers(0, 256, size=(2000, 32, 32, 3), dtype=np.uint8)
+    np.savez(
+        tmp_path / "cifar10.npz",
+        x_train=x,
+        y_train=np.zeros(2000, np.int64),
+        x_test=x[:100],
+        y_test=np.zeros(100, np.int64),
+    )
+    s = load_cifar10(tmp_path)
+    per_channel = s.x_train.reshape(-1, 3)
+    np.testing.assert_allclose(per_channel.mean(0), 0.0, atol=1e-3)
+    np.testing.assert_allclose(per_channel.std(0), 1.0, atol=1e-3)

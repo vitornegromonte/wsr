@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from weight_space.bootstrap import METRICS, interval, per_seed_metrics
-from weight_space.data import SIZES, MnistSplits, load_mnist
+from weight_space.data import SIZES, MnistSplits, load_dataset
 from weight_space.evaluate import load_zoo
 from weight_space.regressor import fit_regressor
 
@@ -69,7 +69,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("results"))
     args = parser.parse_args()
 
-    splits = load_mnist()
+    splits = load_dataset()
     args.out.mkdir(parents=True, exist_ok=True)
     results: dict[str, dict] = {}
     for src_n, tgt_n in combinations(SIZES, 2):

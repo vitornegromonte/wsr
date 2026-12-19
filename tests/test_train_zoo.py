@@ -30,3 +30,13 @@ def test_zoo_is_deterministic_per_seed() -> None:
     a, _ = train_size(splits, 10_000, seeds=[3], epochs=1, batch_size=256)
     b, _ = train_size(splits, 10_000, seeds=[3], epochs=1, batch_size=256)
     np.testing.assert_allclose(a, b, rtol=0, atol=0)
+
+
+def test_independent_init_offsets_are_distinct_and_clear_of_seeds() -> None:
+    from weight_space.data import SIZES
+    from weight_space.train_zoo import _size_offset
+
+    offsets = [_size_offset(n) for n in SIZES]
+    assert len(set(offsets)) == len(SIZES)
+    # Seeds are small (0..49 in the experiment); each offset must lie beyond them.
+    assert min(offsets) > 1_000

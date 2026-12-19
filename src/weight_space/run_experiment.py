@@ -22,14 +22,15 @@ from pathlib import Path
 
 import numpy as np
 
+from weight_space.align import align_zoo
 from weight_space.baselines import cross_seed_floor, mean_shift_prediction, random_init_baseline
 from weight_space.bootstrap import interval, oob_bootstrap_diffs
-from weight_space.data import SIZES, MnistSplits, load_mnist
+from weight_space.config import HEADLINE
+from weight_space.data import SIZES, MnistSplits, load_dataset
 from weight_space.evaluate import evaluate_pair, load_zoo, ridge_fit_predict, score, split_by_seed
 from weight_space.pair_matrix import pair_matrix, summarise_matrix
 from weight_space.regressor import fit_regressor
 
-HEADLINE = (10_000, 60_000)
 LINEAR_RESAMPLES = 300
 REGRESSOR_RESAMPLES = 100
 
@@ -54,13 +55,16 @@ def _fit_predict_fn(
     return fit_predict
 
 
-def run_pair(zoo: Path, src_n: int, tgt_n: int, splits: MnistSplits) -> dict:
+def run_pair(zoo: Path, src_n: int, tgt_n: int, splits: MnistSplits, align: bool = False) -> dict:
     src, _ = load_zoo(zoo, src_n)
     tgt, _ = load_zoo(zoo, tgt_n)
+    if align:
+        # Permute target hidden units to match the source before computing residuals.
+        tgt = align_zoo(src, tgt)
     train_idx, test_idx = split_by_seed(src.shape[0])
 
     # Point metrics on the fixed seed split (comparable to earlier results).
-    point = {m: asdict(v) for m, v in evaluate_pair(zoo, src_n, tgt_n, splits).items()}
+    point = {m: asdict(v) for m, v in evaluate_pair(zoo, src_n, tgt_n, splits, align=align).items()}
     truth = tgt[test_idx]
     ms = mean_shift_prediction(src, tgt, train_idx, test_idx)
     point["mean_shift"] = asdict(score(ms, truth, splits))
@@ -150,9 +154,12 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--zoo", type=Path, default=Path("results/zoo"))
     parser.add_argument("--out", type=Path, default=Path("results"))
+    parser.add_argument(
+        "--align", action="store_true", help="align target hidden units to source first"
+    )
     args = parser.parse_args()
 
-    splits = load_mnist()
+    splits = load_dataset()
     args.out.mkdir(parents=True, exist_ok=True)
 
     # Each unit of work is saved as soon as it finishes; reruns skip saved units.
@@ -167,7 +174,7 @@ def main() -> None:
             pairs[key] = json.loads(part.read_text())
             print(key, "loaded from cache", flush=True)
             continue
-        pairs[key] = run_pair(args.zoo, src_n, tgt_n, splits)
+        pairs[key] = run_pair(args.zoo, src_n, tgt_n, splits, align=args.align)
         part.write_text(json.dumps(pairs[key], indent=2))
         print(key, "done", flush=True)
 

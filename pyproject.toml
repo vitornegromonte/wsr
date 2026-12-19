@@ -13,6 +13,7 @@ dependencies = [
     "jaxtyping>=0.3.11",
     "numpy>=2.5.5",
     "optax>=0.2.9",
+    "scipy>=1.18.1",
 ]
 
 [build-system]

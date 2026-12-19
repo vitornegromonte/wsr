@@ -22,7 +22,8 @@ import optax
 from jax import lax
 from jaxtyping import Array, Float, Int
 
-from weight_space.data import MnistSplits, load_mnist, subset_indices
+from weight_space.config import SIZES
+from weight_space.data import MnistSplits, load_dataset, subset_indices
 from weight_space.models import DEFAULT_HIDDEN, apply, init_params
 from weight_space.weights import batched_flatten
 
@@ -63,6 +64,11 @@ def _train_one(
     return params
 
 
+def _size_offset(n: int) -> int:
+    # Large, size-specific offset so init keys never coincide across sizes or with seeds.
+    return 2_000_003 * (n // 1000 + 1)
+
+
 def train_size(
     splits: MnistSplits,
     n: int,
@@ -70,14 +76,19 @@ def train_size(
     epochs: int = 5,
     batch_size: int = 128,
     lr: float = 1e-3,
+    independent_init: bool = False,
+    shuffle_offset: int = 0,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Train one model per seed on the size-n subset.
 
     Returns flat weights of shape (len(seeds), P) and test accuracies (len(seeds),).
     """
     indices = jnp.asarray(np.stack([subset_indices(n, s) for s in seeds]))
-    init_keys = jax.vmap(jax.random.key)(jnp.asarray(seeds))
-    shuffle_keys = jax.vmap(jax.random.key)(jnp.asarray(seeds) + 1_000_003)
+    # Shared init: the init key depends only on the seed. Independent init: it also
+    # depends on the dataset size, so each (seed, size) gets its own starting point.
+    init_offset = _size_offset(n) if independent_init else 0
+    init_keys = jax.vmap(jax.random.key)(jnp.asarray(seeds) + init_offset)
+    shuffle_keys = jax.vmap(jax.random.key)(jnp.asarray(seeds) + 1_000_003 + shuffle_offset)
     x_train = jnp.asarray(splits.x_train)
     y_train = jnp.asarray(splits.y_train)
 
@@ -98,22 +109,38 @@ def train_size(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train the MLP zoo for each dataset size.")
-    parser.add_argument(
-        "--sizes", type=int, nargs="+", default=[10_000, 20_000, 30_000, 40_000, 60_000]
-    )
+    parser.add_argument("--sizes", type=int, nargs="+", default=list(SIZES))
     parser.add_argument("--seeds", type=int, default=50, help="models per size")
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument(
+        "--shuffle-offset",
+        type=int,
+        default=0,
+        help="shift the data-order key: same init and data, different batch order",
+    )
+    parser.add_argument(
+        "--independent-init",
+        action="store_true",
+        help="give each (seed, size) its own initialisation (control experiment)",
+    )
     parser.add_argument("--out", type=Path, default=Path("results/zoo"))
     args = parser.parse_args()
 
-    splits = load_mnist()
+    splits = load_dataset()
     args.out.mkdir(parents=True, exist_ok=True)
     seeds = list(range(args.seeds))
     for n in args.sizes:
         flat, acc = train_size(
-            splits, n, seeds, epochs=args.epochs, batch_size=args.batch_size, lr=args.lr
+            splits,
+            n,
+            seeds,
+            epochs=args.epochs,
+            batch_size=args.batch_size,
+            lr=args.lr,
+            independent_init=args.independent_init,
+            shuffle_offset=args.shuffle_offset,
         )
         np.savez(args.out / f"size_{n}.npz", weights=flat, test_acc=acc, seeds=np.array(seeds))
         print(f"n={n}: weights {flat.shape}, test acc mean={acc.mean():.4f} min={acc.min():.4f}")

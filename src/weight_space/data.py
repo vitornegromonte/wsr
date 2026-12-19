@@ -1,8 +1,10 @@
-"""MNIST loading and nested training subsets.
+"""Dataset loading and nested training subsets.
 
-The training pool is the official 60k MNIST training split. Subsets are built
-from a single permutation, so the 10k subset is always contained in the 20k
-subset, and so on. The 10k official test split is the fixed evaluation set.
+The default dataset is MNIST: the training pool is the official 60k training
+split and the 10k official test split is the fixed evaluation set. Setting
+``WS_DATASET=cifar10`` selects CIFAR-10 instead (50k pool, 10k test), through
+``weight_space.config``. Subsets are built from a single permutation, so the 10k
+subset is always contained in the 20k subset, and so on.
 """
 
 from __future__ import annotations
@@ -14,15 +16,20 @@ from typing import NamedTuple
 import numpy as np
 from jaxtyping import Float, Int
 
-SIZES: tuple[int, ...] = (10_000, 20_000, 30_000, 40_000, 60_000)
+from weight_space.config import DATASET, DENSE_SIZES, INPUT_DIM, POOL, SIZES
+
+__all__ = ["DENSE_SIZES", "SIZES", "MnistSplits", "load_dataset", "load_mnist"]
+
 MNIST_URL = "https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz"
 DEFAULT_CACHE = Path("data")
 
 
 class MnistSplits(NamedTuple):
-    x_train: Float[np.ndarray, "n_train 784"]
+    """Flat float32 inputs and int labels. Used for every dataset, despite the name."""
+
+    x_train: Float[np.ndarray, "n_train d"]
     y_train: Int[np.ndarray, " n_train"]
-    x_test: Float[np.ndarray, "n_test 784"]
+    x_test: Float[np.ndarray, "n_test d"]
     y_test: Int[np.ndarray, " n_test"]
 
 
@@ -40,27 +47,55 @@ def load_mnist(cache_dir: Path = DEFAULT_CACHE) -> MnistSplits:
     if not path.exists():
         _download(MNIST_URL, path)
     with np.load(path) as f:
-        x_train = f["x_train"].reshape(-1, 784).astype(np.float32) / 255.0
-        x_test = f["x_test"].reshape(-1, 784).astype(np.float32) / 255.0
+        x_train = f["x_train"].reshape(-1, INPUT_DIM).astype(np.float32) / 255.0
+        x_test = f["x_test"].reshape(-1, INPUT_DIM).astype(np.float32) / 255.0
         y_train = f["y_train"].astype(np.int32)
         y_test = f["y_test"].astype(np.int32)
     return MnistSplits(x_train, y_train, x_test, y_test)
 
 
-def nested_indices(seed: int, pool_size: int = 60_000) -> np.ndarray:
+def load_cifar10(cache_dir: Path = DEFAULT_CACHE) -> MnistSplits:
+    """CIFAR-10 as flat float32, standardised per channel with training statistics.
+
+    Reads ``cifar10.npz`` written by ``weight_space.prepare_cifar10``.
+    """
+    path = cache_dir / "cifar10.npz"
+    if not path.exists():
+        raise FileNotFoundError(
+            f"{path} not found; run `python -m weight_space.prepare_cifar10` first"
+        )
+    with np.load(path) as f:
+        x_train = f["x_train"].astype(np.float32) / 255.0  # (N, 32, 32, 3)
+        x_test = f["x_test"].astype(np.float32) / 255.0
+        y_train = f["y_train"].astype(np.int32)
+        y_test = f["y_test"].astype(np.int32)
+    # Statistics in float64: a float32 running sum over ~51M values per channel loses precision.
+    mean = x_train.mean(axis=(0, 1, 2), dtype=np.float64).astype(np.float32)
+    std = (x_train.std(axis=(0, 1, 2), dtype=np.float64) + 1e-8).astype(np.float32)
+    x_train = ((x_train - mean) / std).reshape(len(x_train), -1)
+    x_test = ((x_test - mean) / std).reshape(len(x_test), -1)
+    return MnistSplits(x_train, y_train, x_test, y_test)
+
+
+def load_dataset(cache_dir: Path = DEFAULT_CACHE) -> MnistSplits:
+    """Load the dataset selected by ``WS_DATASET`` (MNIST by default)."""
+    return load_cifar10(cache_dir) if DATASET == "cifar10" else load_mnist(cache_dir)
+
+
+def nested_indices(seed: int, pool_size: int = POOL) -> np.ndarray:
     """A single permutation of the pool; prefixes of it give the nested subsets."""
     return np.random.default_rng(seed).permutation(pool_size)
 
 
 def subset_indices(n: int, seed: int) -> np.ndarray:
     """Indices of the size-n subset for this seed. Nested across sizes by construction."""
-    if n not in SIZES:
-        raise ValueError(f"n={n} is not one of the configured sizes {SIZES}")
+    if n not in DENSE_SIZES:
+        raise ValueError(f"n={n} is not one of the configured sizes {DENSE_SIZES}")
     return nested_indices(seed)[:n]
 
 
 def take_subset(
     splits: MnistSplits, n: int, seed: int
-) -> tuple[Float[np.ndarray, "n 784"], Int[np.ndarray, " n"]]:
+) -> tuple[Float[np.ndarray, "n d"], Int[np.ndarray, " n"]]:
     idx = subset_indices(n, seed)
     return splits.x_train[idx], splits.y_train[idx]

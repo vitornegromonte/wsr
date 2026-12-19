@@ -1,6 +1,10 @@
-results/
 .hypothesis/
 .pytest_cache/
 .ruff_cache/
 __pycache__/
 .venv/
+
+# Large, regenerable files: trained model weights and the CIFAR-10 archive.
+# (Zoos take about 20 s per dataset on a GPU; run weight_space.prepare_cifar10 for CIFAR-10.)
+results*/zoo*/
+data/cifar10.npz

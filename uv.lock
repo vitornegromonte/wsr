@@ -2225,6 +2225,7 @@ dependencies = [
     { name = "jaxtyping" },
     { name = "numpy" },
     { name = "optax" },
+    { name = "scipy" },
 ]
 
 [package.dev-dependencies]
@@ -2242,6 +2243,7 @@ requires-dist = [
     { name = "jaxtyping", specifier = ">=0.3.11" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "optax", specifier = ">=0.2.9" },
+    { name = "scipy", specifier = ">=1.18.1" },
 ]
 
 [package.metadata.requires-dev]

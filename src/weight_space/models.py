@@ -10,7 +10,8 @@ import jax
 import jax.numpy as jnp
 from jaxtyping import Array, Float, PyTree
 
-INPUT_DIM = 784
+from weight_space.config import INPUT_DIM
+
 NUM_CLASSES = 10
 DEFAULT_HIDDEN: tuple[int, ...] = (64,)
 
