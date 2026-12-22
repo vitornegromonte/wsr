@@ -115,6 +115,12 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument(
+        "--seed-offset",
+        type=int,
+        default=0,
+        help="first seed (seeds are offset..offset+N-1): fresh initialisations and subsets",
+    )
+    parser.add_argument(
         "--shuffle-offset",
         type=int,
         default=0,
@@ -130,7 +136,7 @@ def main() -> None:
 
     splits = load_dataset()
     args.out.mkdir(parents=True, exist_ok=True)
-    seeds = list(range(args.seeds))
+    seeds = list(range(args.seed_offset, args.seed_offset + args.seeds))
     for n in args.sizes:
         flat, acc = train_size(
             splits,

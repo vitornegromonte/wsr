@@ -9,6 +9,8 @@ subset is always contained in the 20k subset, and so on.
 
 from __future__ import annotations
 
+import gzip
+import struct
 import urllib.request
 from pathlib import Path
 from typing import NamedTuple
@@ -18,7 +20,7 @@ from jaxtyping import Float, Int
 
 from weight_space.config import DATASET, DENSE_SIZES, INPUT_DIM, POOL, SIZES
 
-__all__ = ["DENSE_SIZES", "SIZES", "MnistSplits", "load_dataset", "load_mnist"]
+__all__ = ["DENSE_SIZES", "SIZES", "MnistSplits", "load_dataset", "load_fmnist", "load_mnist"]
 
 MNIST_URL = "https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz"
 DEFAULT_CACHE = Path("data")
@@ -77,9 +79,60 @@ def load_cifar10(cache_dir: Path = DEFAULT_CACHE) -> MnistSplits:
     return MnistSplits(x_train, y_train, x_test, y_test)
 
 
+FMNIST_BASE = "https://storage.googleapis.com/tensorflow/tf-keras-datasets/"
+FMNIST_FILES = {
+    "x_train": ("train-images-idx3-ubyte.gz", 2051, 60_000),
+    "y_train": ("train-labels-idx1-ubyte.gz", 2049, 60_000),
+    "x_test": ("t10k-images-idx3-ubyte.gz", 2051, 10_000),
+    "y_test": ("t10k-labels-idx1-ubyte.gz", 2049, 10_000),
+}
+
+
+def parse_idx(raw: bytes, magic: int, count: int) -> np.ndarray:
+    """Parse an IDX file (the format Fashion-MNIST ships in), checking the header strictly.
+
+    IDX is plain numbers, with no code and no pickling, but the file is downloaded data, so
+    the magic number, the item count and the total length are all verified.
+    """
+    if len(raw) < 8:
+        raise ValueError("IDX data too short")
+    got_magic, got_count = struct.unpack(">II", raw[:8])
+    if got_magic != magic or got_count != count:
+        raise ValueError(f"unexpected IDX header: magic={got_magic}, count={got_count}")
+    if magic == 2051:  # images: rows, columns follow
+        rows, cols = struct.unpack(">II", raw[8:16])
+        if (rows, cols) != (28, 28) or len(raw) != 16 + count * 28 * 28:
+            raise ValueError("unexpected IDX image shape or length")
+        return np.frombuffer(raw, dtype=np.uint8, offset=16).reshape(count, 28 * 28)
+    if len(raw) != 8 + count:
+        raise ValueError("unexpected IDX label length")
+    return np.frombuffer(raw, dtype=np.uint8, offset=8)
+
+
+def load_fmnist(cache_dir: Path = DEFAULT_CACHE) -> MnistSplits:
+    """Fashion-MNIST as flat float32 pixels in [0, 1], cached under ``cache_dir/fmnist``."""
+    folder = cache_dir / "fmnist"
+    out = {}
+    for key, (name, magic, count) in FMNIST_FILES.items():
+        path = folder / name
+        if not path.exists():
+            _download(FMNIST_BASE + name, path)
+        out[key] = parse_idx(gzip.decompress(path.read_bytes()), magic, count)
+    return MnistSplits(
+        out["x_train"].astype(np.float32) / 255.0,
+        out["y_train"].astype(np.int32),
+        out["x_test"].astype(np.float32) / 255.0,
+        out["y_test"].astype(np.int32),
+    )
+
+
 def load_dataset(cache_dir: Path = DEFAULT_CACHE) -> MnistSplits:
     """Load the dataset selected by ``WS_DATASET`` (MNIST by default)."""
-    return load_cifar10(cache_dir) if DATASET == "cifar10" else load_mnist(cache_dir)
+    if DATASET == "cifar10":
+        return load_cifar10(cache_dir)
+    if DATASET == "fmnist":
+        return load_fmnist(cache_dir)
+    return load_mnist(cache_dir)
 
 
 def nested_indices(seed: int, pool_size: int = POOL) -> np.ndarray:

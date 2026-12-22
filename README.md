@@ -2,9 +2,14 @@
 
 Can a learned model predict the weights of a network trained on many samples from the
 weights of the same network trained on few? We study this in a controlled testbed:
-one-hidden-layer MLPs on **MNIST** (sizes 10k to 60k) and **CIFAR-10** (10k to 50k), 50
-seeds per size, always compared against the simplest baseline, *copying the small-data
-network unchanged*.
+one-hidden-layer MLPs on **MNIST** (sizes 10k to 60k) and **CIFAR-10** (10k to 50k), with
+**Fashion-MNIST** as a second task, 50 seeds per size, always compared against the simplest
+baseline, *copying the small-data network unchanged*.
+
+There are two ways to define the target, and they behave very differently:
+
+- an **independent retrain** at the larger size (a separate run with its own batch order);
+- a **continuation**: the small-data network trained further on the larger set for k steps.
 
 Stack: JAX, Flax (models), Optax (optimisation), jaxtyping (shape annotations),
 Hypothesis (property tests), uv (environment).
@@ -14,6 +19,8 @@ Every experiment, its setup, and its output file are logged in
 [`docs/research_proposal.tex`](docs/research_proposal.tex).
 
 ## Results
+
+### Independent retrains
 
 Largest size jump: MNIST 10k → 60k and CIFAR-10 10k → 50k. Accuracy gained over copying the
 source (δ, points, 95% CI) and the **fraction of the accuracy gap closed** (κ; copying is 0,
@@ -33,8 +40,9 @@ out-of-bag bootstrap over 50 seeds.
 
 **What we found**
 
-- **Copying is hard to beat.** Predictors trained to match weights lose to it at every size
-  pair, on both datasets. More training networks stop helping after about 50 seeds.
+- **For independent retrains, copying is hard to beat.** Predictors trained to match weights
+  lose to it at every size pair, on both datasets. More training networks stop helping after
+  about 50 seeds.
 - **Most similarity comes from the shared initialisation.** Source–target cosine is 0.74
   with shared init and 0.0001 with independent init. Aligning hidden units restores 0.37,
   but accuracy is still lost.
@@ -55,8 +63,49 @@ out-of-bag bootstrap over 50 seeds.
   steps sooner than from a briefly fine-tuned source on MNIST (80 on CIFAR-10), and 191
   sooner than from a mean-shift start on MNIST. On CIFAR-10 it ties the mean-shift start.
 
-Status of the original hypotheses: H1 (seed noise) partly supported; H2 (a systematic shift
-is learnable) not supported; H3 (permutation misalignment) not supported for accuracy; H4
+### Continuation targets
+
+Replace the independent retrain by the source *continued* for k steps (Adam, full pool). The same
+regressor now works on MNIST. Accuracy gained over copying (points); γ is what the continuation
+itself gains:
+
+| k | γ | mean shift | weight loss only | functional loss | fraction of γ closed |
+|---|---|---|---|---|---|
+| 100 | +0.64 | −0.04 | +0.24 | +0.33 | 51% |
+| 200 | +1.11 | −0.28 | +0.37 | +0.49 | 44% |
+| 400 | +1.86 | −1.02 | +0.48 | +0.69 | 37% |
+| 800 | +2.84 | −2.51 | +0.06 (n.s.) | +0.72 | 25% |
+
+For comparison, the independent retrain closes 7% of the gap. Why it works, and where it stops:
+
+- **A task-specific update rule.** The predicted change aligns with the sign of the loss gradient
+  at the source as strongly as the true change does (cosine 0.33–0.36 against 0.34–0.39), and
+  a regressor trained on MNIST continuations does *harm* on Fashion-MNIST networks (−9.2 points
+  at 400 steps) while an in-task one gains. It is a learned rule for one task, not a general
+  predictor of how training moves a network.
+- **Weak on CIFAR-10.** At 100 steps every predictor loses to copying; at 400 steps only the
+  functional loss wins (+0.68 points, 22% of the gain). Its gradient alignment is a fifth to a
+  quarter of the true change's.
+- **The teacher still hardly matters** (at most +0.04 points), and behavioural specificity is
+  small.
+- **A summary of the new data helps (CWUP), given enough training seeds.** Gradient statistics of a
+  2,048-image labelled sample are real information: they beat statistics shuffled across seeds by 0.19 to
+  1.20 points. With 40 training seeds the extra features overfit and general statistics hurt; with 160 the
+  harm disappears, and on MNIST CWUP beats fine-tuning on the same sample (+0.31 points on retrains, +0.42 on
+  continuations). Fine-tuning still wins on CIFAR-10 (+1.69 against +1.18; no 200-seed zoo yet). A
+  contrastive term between seeds never improved accuracy.
+- **Used as NiNo uses it, it saves few steps.** Jumping along an Adam run every 100 steps (NiNo's
+  protocol, run with our predictor, not NiNo's own model), the predictor saves 11–19% of the real
+  steps to the goal on MNIST (plain Adam: 1,400) and none on CIFAR-10. Velocity extrapolation, a
+  trivial baseline, is close behind on MNIST. NiNo reports up to 50%.
+
+Order noise does not explain the difference: its share at 800 steps (0.17) matches the
+independent retrain's (0.18).
+
+### Status of the original hypotheses
+
+H1 (seed noise) partly supported; H2 (a systematic shift
+is learnable) not supported for mean shift, but a learned update rule works for continuations; H3 (permutation misalignment) not supported for accuracy; H4
 (too few training pairs) not supported beyond about 50 seeds; H5 (weight-versus-function
 objective) supported, but the gain does not beat fine-tuning; H6 (predictions as an
 initialiser) supported on MNIST, equivocal on CIFAR-10.
@@ -77,6 +126,11 @@ uv run python -m weight_space.train_zoo --seeds 50 --epochs 5 --out results/zoo
 #    Resumable: finished pairs are kept in results/parts/.
 uv run python -m weight_space.run_experiment
 ```
+
+**Fashion-MNIST.** `WS_DATASET=fmnist` selects it (same shapes as MNIST). It downloads on first
+use, parsing only the plain IDX format with strict header checks. For the transfer test, train its
+zoo with different seeds so initialisations are unrelated to MNIST's:
+`WS_DATASET=fmnist uv run python -m weight_space.train_zoo --sizes 10000 --seeds 50 --seed-offset 1000 --out results/zoo_fmnist`.
 
 **CIFAR-10.** Set `WS_DATASET=cifar10` for every command (sizes become 10k to 50k, the
 headline pair 10k → 50k). Prepare the data once; the script verifies the archive's published
@@ -105,6 +159,11 @@ uv run python -m weight_space.h6_experiment                # E12/E15 warm start
 uv run python -m weight_space.diagnostics_experiment --mode interp   # E14 interp | noise | databudget
 uv run python -m weight_space.trajectory_experiment --history 10000 20000 30000   # E16
 uv run python -m weight_space.specificity_experiment       # E17 seed-specificity
+uv run python -m weight_space.continuation_experiment      # E18 continuation targets
+uv run python -m weight_space.continuation_tests           # E19 gradient alignment, ablations
+uv run python -m weight_space.transfer_test                # E19 MNIST -> Fashion-MNIST (needs both zoos)
+uv run python -m weight_space.nino_style_experiment        # E20 NiNo-style periodic jumps
+uv run python -m weight_space.cwup_experiment --regime retrain   # E21 CWUP (also --regime continuation --k 200)
 uv run python -m weight_space.run_experiment --align       # E5  aligned
 uv run python -m weight_space.train_zoo --independent-init --out results/zoo_indep   # E4
 ```
@@ -166,7 +225,7 @@ random-init and cross-seed floors. The other tables are listed in `docs/EXPERIME
 
 ```
 src/weight_space/
-  config.py              dataset switch (WS_DATASET): sizes, input size, headline pair
+  config.py              dataset switch (WS_DATASET): mnist, fmnist, cifar10
   data.py                MNIST / CIFAR-10 loading, nested subsets
   models.py, weights.py  Flax MLP; pytree <-> flat weight vector
   train_zoo.py           vmap-trained zoo; shared or independent init; --shuffle-offset
@@ -175,10 +234,12 @@ src/weight_space/
   unit_regressor.py      per-unit regressor
   variants.py            functional-loss and size-conditioned variants
   trajectory.py          history-conditioned forecaster, linear extrapolation
+  trajectory_training.py segmented Adam training with optional parameter jumps (NiNo-style loop)
+  new_data.py, cwup.py   summaries of the new data (levels Z0–Z3) and the conditioned predictor
   align.py               hidden-unit permutation alignment
   finetune.py            parallel fine-tuning and accuracy curves
   baselines.py, bootstrap.py, pair_matrix.py
-  *_experiment.py        runners for each experiment (see Quick start)
+  *_experiment.py, continuation_tests.py, transfer_test.py   runners for each experiment
   prepare_cifar10.py     verified CIFAR-10 download and conversion
 
 tests/                   pytest and Hypothesis property tests
@@ -208,7 +269,8 @@ The Hypothesis tests recompile JAX for each new shape, so the full suite takes a
 
 ## Limitations
 
-- One architecture family (a 64-unit MLP) on two image datasets.
+- One architecture family (a 64-unit MLP) on image datasets. The continuation results are
+  strongest on MNIST, and the transfer test covers one dataset pair.
 - The tuned results use 10 held-out seeds, so intervals are wide, and the tuned predictor and
   fine-tuning cannot be separated on MNIST.
 - Intervals cover seed-to-seed variation only, not other datasets, architectures or recipes.
@@ -230,6 +292,6 @@ The Hypothesis tests recompile JAX for each new shape, so the full suite takes a
 
 ## Status
 
-Experiments E1–E17 are done and logged. Open: a predictor given a summary of the new data,
+Experiments E1–E21 are done and logged. Open: a predictor given a summary of the new data,
 a contrastive term on the change in outputs (see the `saturn-ideas` branch), an event-
 forecasting test, and a warm start from a predictor trained with another seed's teacher.

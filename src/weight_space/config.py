@@ -1,6 +1,7 @@
 """Dataset configuration, selected by the ``WS_DATASET`` environment variable.
 
-``mnist`` (default) reproduces every earlier result. ``cifar10`` switches the
+``mnist`` (default) reproduces every earlier result. ``fmnist`` (Fashion-MNIST) has the same
+shapes as MNIST, so one architecture fits both. ``cifar10`` switches the
 input size, the training pool, the size grid, and the headline pair. CIFAR-10 has
 50k training images, so the 60k size does not exist there and the largest size is
 50k.
@@ -28,6 +29,14 @@ class DatasetConfig:
 _CONFIGS = {
     "mnist": DatasetConfig(
         name="mnist",
+        input_dim=784,
+        pool=60_000,
+        sizes=(10_000, 20_000, 30_000, 40_000, 60_000),
+        dense_sizes=tuple(range(5_000, 60_001, 5_000)),
+        headline=(10_000, 60_000),
+    ),
+    "fmnist": DatasetConfig(
+        name="fmnist",
         input_dim=784,
         pool=60_000,
         sizes=(10_000, 20_000, 30_000, 40_000, 60_000),

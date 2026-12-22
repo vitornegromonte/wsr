@@ -56,3 +56,15 @@ def test_steps_to_reach_counts_and_censors() -> None:
     steps = steps_to_reach(curves, np.array([0.9, 0.9]), every=50)
     assert steps[0] == 100
     assert np.isnan(steps[1])
+
+
+def test_key_offset_gives_a_different_batch_order_and_is_reproducible() -> None:
+    x, y = _problem(n=600)
+    seeds = np.arange(2)
+    flats = _flats(seeds)
+    args = (flats, seeds, x, one_hot(y), x, y, 2, 10)
+    _, a = accuracy_curves(*args)
+    _, a2 = accuracy_curves(*args)
+    _, b = accuracy_curves(*args, key_offset=1)
+    np.testing.assert_allclose(a, a2, atol=0)
+    assert not np.allclose(a, b)

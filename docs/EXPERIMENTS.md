@@ -29,6 +29,11 @@ a 2-GPU workstation (RTX PRO 6000), using **GPU 0 only** (`CUDA_VISIBLE_DEVICES=
 | E15 | Warm start with controls | Does the prediction beat a brief fine-tune and a mean-shift start? | done | `results_remote/diagnostics/{mnist,cifar10}/h6_tuned_control.md` |
 | E16 | History along the size axis | Does a model's history help forecast a larger model? | done | `results_remote/diagnostics/{mnist,cifar10}/trajectory.md` |
 | E17 | Seed-specificity | Is a predicted change closer to its own seed's true change than to another's? | done | `results_remote/diagnostics/{mnist,cifar10}/specificity.md` |
+| E18 | Continuation targets | Is the target definition (independent retrain vs continuation) part of the gap? | done (MNIST) | `results/continuation/continuation.md` |
+| E19 | Tests of the gradient-field hypothesis | Why does the continuation regime work? | done (MNIST, CIFAR-10, Fashion-MNIST transfer) | `results_remote/continuation_tests/` |
+| E20 | NiNo-style periodic jumps | Does a learned jump save real Adam steps? | done (MNIST, CIFAR-10) | `results_remote/nino_style/` |
+| E21 | CWUP: predictor conditioned on a summary of the new data | Does information about the new data let the predictor learn the update? | done (4 settings) | `results_remote/cwup/` |
+| E22 | CWUP controls: shuffled statistics, 200 seeds, contrastive variants | Is the information real, and was the harm overfitting? | done | `results_remote/cwup_followup/` |
 
 ## E1. Model zoo
 
@@ -494,7 +499,356 @@ labelled images) and `mean_shift` (source plus the mean residual of the training
   missing from the regressors is behavioural, data-dependent specificity, which is what
   Proposition 1 predicts and what fine-tuning has.
 
-## Summary after E14–E17
+## E18. Continuation targets
+
+- **Question:** the positive results in the literature (NiNo, G.pt) predict a later point of
+  the *same run*, not an independent retrain at a larger size as we do. Is the target
+  definition part of the gap? This changes only the target.
+- **Setup:** `weight_space.continuation_experiment`, MNIST, run locally on CPU. Target = the
+  10k source *continued* for k steps on the full labelled pool (Adam, fresh optimiser, lr
+  1e-3, batch 128), k ∈ {25, 50, 100, 200, 400, 800}. Two continuations differ only in batch
+  order (A is the target, B a rerun). 5-fold cross-validation over the 50 seeds. Predictors:
+  mean shift; the per-unit regressor with weight loss only; the per-unit regressor with the
+  functional loss (λ=10, 2048 probes, teacher = the continued model; code 16, 1000 steps);
+  and B itself as an oracle. Scored against copying, intervals from a bootstrap over seeds.
+- **Result, accuracy gain over copying in points [95% CI] (γ = what the continuation gains):**
+
+  | k | γ | order-noise share ρ | mean shift | weight only | functional | fraction of γ closed (functional) |
+  |---|---|---|---|---|---|---|
+  | 25 | +0.12 | 0.72 | +0.02 [−0.00, +0.03] | +0.10 [+0.07, +0.12] | +0.06 [+0.03, +0.09] | 48% |
+  | 50 | +0.29 | 0.59 | +0.01 [−0.01, +0.04] | +0.13 [+0.11, +0.16] | +0.12 [+0.09, +0.15] | 41% |
+  | 100 | +0.64 | 0.46 | −0.04 [−0.07, −0.00] | +0.24 [+0.19, +0.28] | +0.33 [+0.30, +0.35] | 51% |
+  | 200 | +1.11 | 0.34 | −0.28 [−0.34, −0.22] | +0.37 [+0.32, +0.43] | +0.49 [+0.45, +0.53] | 44% |
+  | 400 | +1.86 | 0.24 | −1.02 [−1.14, −0.90] | +0.48 [+0.41, +0.55] | +0.69 [+0.64, +0.73] | 37% |
+  | 800 | +2.84 | 0.17 | −2.51 [−2.71, −2.31] | +0.06 [−0.09, +0.21] | +0.72 [+0.65, +0.78] | 25% |
+
+  For comparison, with the independent-retrain target (E11) the tuned functional regressor
+  closed 7% of the gap and the weight-only regressor lost 1.5 points.
+- **Weight space.** Weight error relative to copying (weight only / functional): 0.87 / 0.88
+  at k=25, 0.68 / 0.69 at 100, 0.60 / 0.61 at 200, 0.53 / 0.58 at 800. Cosine of the predicted
+  with the true change: 0.37 at k=25, 0.56–0.57 at 100, 0.65–0.69 at 800. A predictor that
+  knew everything except the batch order could reduce the error to at best ρ. The regressors
+  reach 44–61% of the reducible part (1 − ρ) at every horizon.
+- **Worth in training steps.** Matching the predicted gain to the true continuation's gain-vs-steps
+  curve, the functional prediction is worth about 12, 24, 55, 79, 110 and 117 steps of real
+  training at k = 25, 50, 100, 200, 400 and 800. The weight-only prediction is worth 20, 27,
+  42, 62, 78 and 13. The value stops growing at about 110 steps however far ahead it jumps.
+- **Reading of the oracle B.** B reaches γ in accuracy by construction. It is **not** a ceiling
+  for weight error: at short horizons its MSE relative to copying is above 1 (1.44 at k=25),
+  because two single runs differ by their batch-order noise, and the regressors, which predict
+  the conditional mean, beat it (0.87).
+- **Conclusion (MNIST only; E19 shows CIFAR-10 is different):** the target definition is a large
+  part of the gap. With a continuation target a weights-only predictor beats copying at every
+  horizon with the functional loss, and at every horizon up to 400 steps with the weight loss
+  alone, and it closes 25–51% of the gain.
+  Mean shift is still negative from k=100 onward. The order-noise share at k=800 (0.17) is
+  about the same as for the independent retrain on MNIST (0.18), so noise does not explain the
+  difference.
+- **Hypothesis, not tested (inference):** for a fixed dataset, a continuation step is largely a
+  function of the current weights (the population gradient), which a regressor can learn across
+  seeds, whereas the endpoint of an independent retrain is not a local function of the source.
+  A test: compare the predicted change with the negative gradient of the loss on the full
+  training set at the source, and train on one dataset and test on another.
+- **Caveats:** MNIST only, one source size, run on CPU. The regressors are fitted per horizon.
+  The gains are small in absolute terms (at most 0.72 points). The teacher-ablation and
+  seed-specificity checks of E10 and E17 have not been repeated in this regime.
+
+## E19. Tests of the gradient-field hypothesis
+
+- **Question:** why does the continuation regime work (E18)? The hypothesis, untested until
+  now: a continuation step is mostly a function of the current weights, namely the population
+  gradient, which a regressor can learn across seeds *for a fixed task*. Three consequences
+  were tested.
+- **Setup:** `weight_space.continuation_tests` (MNIST on GPU 0 with λ=10; CIFAR-10 on GPU 1 with
+  λ=3) and `weight_space.transfer_test`. Horizons k = 100 and 400 for the first, 100, 200 and
+  400 for the transfer. 5-fold cross-validation over 50 seeds, same regressor settings as
+  E18 (2048 probes, code 16, 1000 steps), target = the source continued for k steps. The
+  gradient is an analysis quantity only; no predictor uses it. Fashion-MNIST: a new 10k zoo with
+  seeds 1000–1049 (mean accuracy 82.35%), so its initialisations and subsets are unrelated to
+  MNIST's. 13 new unit tests cover the parser, the gradient helper and the transfer path.
+
+**1. Gradient alignment.** Cosine of the change with the negative full-data loss gradient at the
+source, and with its sign (Adam steps are closer to the sign):
+
+| | | k | true change | mean shift | weight only | functional |
+|---|---|---|---|---|---|---|
+| MNIST | cos(−grad) | 100 / 400 | 0.107 / 0.100 | 0.009 / 0.011 | 0.058 / 0.067 | 0.059 / 0.065 |
+| MNIST | cos(sign) | 100 / 400 | 0.339 / 0.390 | 0.024 / 0.034 | 0.331 / 0.363 | 0.330 / 0.359 |
+| CIFAR-10 | cos(−grad) | 100 / 400 | 0.121 / 0.097 | 0.004 / 0.007 | 0.019 / 0.026 | 0.029 / 0.028 |
+| CIFAR-10 | cos(sign) | 100 / 400 | 0.125 / 0.098 | 0.004 / 0.006 | 0.021 / 0.021 | 0.029 / 0.022 |
+
+On MNIST the predicted change aligns with the sign of the gradient about as much as the true
+change does (0.33–0.36 against 0.34–0.39). On CIFAR-10 it captures about a fifth to a quarter of
+the true alignment.
+
+**2. Transfer MNIST → Fashion-MNIST** (scored on Fashion-MNIST, accuracy gain over copying in
+points; γ is what the continuation gains there):
+
+| k | γ | MNIST-trained, weight only | MNIST-trained, functional | MNIST mean shift | in-task weight only | in-task functional | in-task mean shift |
+|---|---|---|---|---|---|---|---|
+| 100 | +0.49 | −0.74 [−0.96, −0.53] | −0.68 [−0.84, −0.52] | −0.20 [−0.32, −0.09] | +0.16 [+0.06, +0.27] | −0.17 [−0.32, −0.02] | −0.16 [−0.24, −0.08] |
+| 200 | +0.88 | −1.63 [−1.93, −1.36] | −1.37 [−1.61, −1.14] | −0.73 [−0.96, −0.49] | +0.46 [+0.35, +0.57] | +0.15 [−0.02, +0.30] | −0.69 [−0.86, −0.54] |
+| 400 | +1.66 | −7.92 [−8.80, −7.04] | −9.23 [−9.86, −8.60] | −2.53 [−2.99, −2.08] | +0.54 [+0.41, +0.68] | +0.44 [+0.28, +0.58] | −2.65 [−2.99, −2.31] |
+
+Weight error relative to copying is 1.06–1.11 for the transferred regressors (worse than copying)
+and 0.54–0.76 in-task. Cosine with the true change is 0.10–0.11 transferred and 0.50–0.68
+in-task. The transferred rule does not just fail to help; it damages the networks, increasingly
+with the horizon.
+
+**3. E10 and E17 repeated in this regime.**
+
+| | teacher ablation, true minus other-seed (points) | residual gap, functional | logit-change gap: functional / mean shift |
+|---|---|---|---|
+| MNIST k=100 | −0.001 [−0.018, +0.015] | +0.539 | +0.060 / +0.031 |
+| MNIST k=400 | +0.038 [+0.015, +0.061] | +0.625 | +0.044 / +0.029 |
+| CIFAR-10 k=100 | +0.079 [−0.050, +0.208] | +0.049 | +0.086 / +0.041 |
+| CIFAR-10 k=400 | +0.030 [−0.024, +0.087] | +0.275 | +0.122 / +0.055 |
+
+**CIFAR-10 accuracy gains** (the true continuation gains +0.62 at k=100 and +3.14 at k=400):
+at k=100 every predictor loses to copying (mean shift −0.32, weight only −0.45, functional
+−0.84 [−0.98, −0.69], other-seed teacher −0.92). At k=400 only the functional loss wins
+(+0.68 [+0.57, +0.79], 22% of the gain); weight only is +0.01 [−0.13, +0.15].
+
+- **Conclusions.**
+  - **The hypothesis is supported on MNIST.** The predicted change aligns with the sign of the
+    gradient as strongly as the true change does, in-task regressors work, and the rule does not
+    transfer to another task, where it does harm. This is a learned, task-specific update rule.
+  - **It is much weaker on CIFAR-10.** The alignment is a fifth to a quarter of the true change's,
+    short horizons fail, and only the functional loss at 400 steps gains (22% of the gap).
+    E18's "works at every horizon" holds for MNIST, not for CIFAR-10.
+  - **Fashion-MNIST in-task** behaves like MNIST at the longer horizons, but the functional loss
+    is worse than weight loss alone at 100 and 200 steps there.
+  - **The teacher still contributes almost nothing.** It is indistinguishable from another seed's
+    at three of four points, and +0.04 points at MNIST k=400 (about 5% of the gain). The weight loss
+    supplies the seed-specificity (residual gap 0.54–0.63 on MNIST).
+  - **Behavioural specificity is again small.** The logit-change gap exceeds mean shift's by about
+    0.01–0.03 on MNIST and 0.04–0.07 on CIFAR-10.
+- **Caveats:** one source size; hyperparameters were tuned for the independent retrain, not
+  for continuation (λ and code size not re-tuned); the gradient alignment is a necessary,
+  not a sufficient, sign that a gradient-field rule is learned; only one transfer pair, with one
+  shared architecture. The Fashion-MNIST transfer used seeds 1000–1049 so initialisations differ,
+  but the architecture and input size match.
+
+## E20. NiNo-style periodic jumps
+
+- **Question:** NiNo (Knyazev et al., ICLR 2025) reports up to 50% fewer Adam steps by letting a
+  learned nowcaster jump the parameters ahead every few steps. Does the same protocol, run with
+  *our* predictors, save real steps? **This is NiNo's protocol and not NiNo's model**: we did not
+  run their released code or weights.
+- **Setup:** `weight_space.nino_style_experiment`, `weight_space.trajectory_training`. Start from
+  each seed's 10k source; Adam (lr 1e-3, batch 128, fresh state) on the full pool. Every
+  `period` = 100 real steps a jump moves the weights k ∈ {100, 200} virtual steps ahead at no cost.
+  The optimiser state is kept across segments and jumps. Goal: within 0.5 points of the accuracy of
+  the seed's large-data model (measured on the test set as progress, not as model selection).
+  Baseline = plain Adam with the same batch sequence. 5-fold cross-validation over 50 seeds: the
+  predictors are fitted on the training seeds' no-jump trajectories (pairs (t, t+k), virtual time t as an
+  input) and applied only to held-out seeds. Predictors: the per-unit regressor with weight loss
+  only and with the functional loss (MNIST λ=10, CIFAR-10 λ=3; 2048 probes, code 16, 1000 steps), plus
+  two reference jumps in the same loop: `mean_shift` (the average change at time t) and `velocity`
+  (extrapolate the last segment's movement with a coefficient fitted per t, the usual nowcasting baseline).
+  Virtual-time grid 2400 (MNIST) and 3000 (CIFAR-10); at most 1800 and 2400 real steps.
+- **Result, real Adam steps to the goal (median, and the paired difference from plain Adam with
+  95% CI; negative = fewer):**
+
+  MNIST (plain Adam: 1400 steps, 100% reach the goal)
+
+  | k | method | median | steps vs Adam | speed-up |
+  |---|---|---|---|---|
+  | 100 | mean shift | 1300 | −50 [−78, −24] | 1.08x |
+  | 100 | velocity | 1200 | −172 [−208, −138] | 1.17x |
+  | 100 | weight only | 1200 | −162 [−192, −134] | 1.17x |
+  | 100 | functional | 1200 | −160 [−190, −130] | 1.17x |
+  | 200 | mean shift | 1300 | −56 [−84, −30] | 1.08x |
+  | 200 | velocity | 1200 | −230 [−270, −192] | 1.17x |
+  | 200 | weight only | 1100 | −260 [−300, −222] | 1.27x |
+  | 200 | functional | 1200 | −256 [−294, −218] | 1.17x |
+
+  CIFAR-10 (plain Adam: 1550 steps; 84–98% reach the goal within the cap)
+
+  | k | method | median | steps vs Adam | speed-up |
+  |---|---|---|---|---|
+  | 100 | mean shift | 1400 | −121 [−194, −50] | 1.11x |
+  | 100 | velocity | 1300 | −137 [−216, −60] | 1.19x |
+  | 100 | weight only | 1600 | +52 [−24, +132] | 0.97x |
+  | 100 | functional | 1500 | +15 [−50, +84] | 1.03x |
+  | 200 | mean shift | 1400 | −101 [−170, −34] | 1.11x |
+  | 200 | velocity | 1600 | −9 [−104, +84] | 0.97x |
+  | 200 | weight only | 1550 | +13 [−46, +76] | 1.00x |
+  | 200 | functional | 1500 | +20 [−78, +122] | 1.03x |
+
+  Accuracy gain over plain Adam at the same real-step budget is small: at most +0.39 points on MNIST
+  (k=200, around 600–900 steps), and on CIFAR-10 at most +0.17 for the learned predictors and +0.62
+  for velocity extrapolation (k=200, 900 steps). It shrinks again at larger budgets.
+- **Conclusions:**
+  - **A modest saving on MNIST.** The learned predictors save 11–19% of the real steps (about 160 at
+    k=100, about 260 at k=200). That is far from NiNo's "up to 50%", and it is on a task the predictor was
+    trained on. Each jump claims 100 or 200 virtual steps but delivers roughly 13–24 steps of real progress
+    (160–260 steps saved over about 11–12 jumps).
+  - **No saving on CIFAR-10** from the learned predictors (all intervals include zero), while the
+    simple jumps, mean shift and velocity, save about 6–9% (velocity only at k=100).
+  - **A trivial baseline is close behind on MNIST.** Velocity extrapolation saves 172 and 230 steps against
+    the learned predictors' 160 and 260. The two were not compared directly (paired between methods); the
+    intervals overlap, so we cannot say the learned predictor is better than velocity extrapolation.
+- **Caveats:** (i) our predictor sees the current weights and virtual time but not a history, whereas
+  NiNo uses several past checkpoints and a graph network, and is trained across tasks; (ii) one task per
+  predictor, 40 training seeds; (iii) the optimiser state is stale after a jump, as in NiNo, and was not
+  tuned; (iv) the unit is 100 real steps, so medians are coarse (use the paired differences); (v) the goal
+  is checked on the test set; (vi) hyperparameters were those tuned for the independent retrain.
+
+## E21. CWUP: a predictor conditioned on a summary of the new data
+
+- **Question:** the weights-only predictor cannot know what the extra data will do (Proposition 1).
+  If it also receives a summary of a small sample of that data, can it learn the direction and size
+  of the update? The seven internal experiments of the CWUP proposal, in order.
+- **Setup:** `weight_space.cwup`, `new_data`, `cwup_experiment`. The Conditional Weight Update
+  Predictor is the per-unit, permutation-equivariant predictor of E7/E11 with one addition: each
+  unit's input also carries features of the new data (per-unit features, and global ones tiled over
+  the units). The head starts at zero, so an untrained CWUP copies the source. Information levels:
+  Z0 none (the weights-only control); Z1 general statistics of the sample (class distribution, input
+  mean and spread, the source's hidden-unit activations, mean logits, entropy, loss and accuracy);
+  Z2 gradient statistics (mean gradient per unit projected onto the update basis, its norm, variance
+  and agreement across 8 minibatches, per-layer norms and variances); Z3 Z2 plus structured
+  statistics (outgoing and bias gradients, alignment with the unit's own weights, class-conditional
+  gradient norms, top eigenvalue of the gradient covariance). Losses: weight (λw=1), functional
+  (λf only), combined (λw=1, λf=10 MNIST / 3 CIFAR-10), and combined plus a contrastive term
+  (InfoNCE on the change in the network's outputs, negatives from other seeds at the same size pair,
+  μ=1, τ=0.1). 5-fold cross-validation over 50 seeds.
+- **Budget matching (the proposal's experimental caution):** every level uses the same labelled
+  sample of 2048 images per seed, drawn from images outside the seed's own small training set and
+  outside the probe images; the fine-tuning baseline trains on that same sample, with its learning rate
+  and number of steps chosen to favour it. The functional and contrastive losses use probe images
+  disjoint from every sample. 14 unit tests cover the sampling rules, the statistics, the levels'
+  dimensions, the untrained copy, equivariance, and training with each loss.
+- **Four settings:** MNIST and CIFAR-10, each as an independent retrain and as a continuation.
+- **Result, combined loss (accuracy gain over copying in points [95% CI]; the paired difference from
+  Z0 with the same loss in parentheses):**
+
+  | | MNIST retrain (γ=+4.17) | MNIST continuation k=200 (γ=+1.10) | CIFAR-10 retrain (γ=+7.01) | CIFAR-10 continuation k=400 (γ=+3.12) |
+  |---|---|---|---|---|
+  | fine-tune, same 2048 images | +0.26 [+0.21, +0.32] | +0.26 | **+1.69** [+1.50, +1.88] | **+1.69** |
+  | Z0 (weights only) | +0.37 [+0.29, +0.45] | +0.50 [+0.46, +0.54] | +0.29 [+0.19, +0.39] | +0.64 [+0.54, +0.74] |
+  | Z1 general statistics | −0.24 (−0.61 [−0.82, −0.40]) | +0.25 (−0.26 [−0.41, −0.14]) | −0.63 (−0.92 [−1.08, −0.76]) | −0.08 (−0.72 [−0.90, −0.55]) |
+  | Z2 gradient statistics | +0.08 (−0.29 [−0.46, −0.14]) | **+0.56** (+0.06 [+0.01, +0.11]) | +0.68 (+0.38 [+0.23, +0.53]) | **+1.18** (+0.54 [+0.40, +0.68]) |
+  | Z3 structured | −0.06 (−0.42 [−0.56, −0.30]) | +0.53 (+0.03 [−0.03, +0.09]) | +0.52 (+0.23 [+0.08, +0.39]) | +1.04 (+0.40 [+0.26, +0.55]) |
+
+  Z2 combined against fine-tuning on the same sample: −0.18 [−0.37, −0.01] (MNIST retrain),
+  **+0.30 [+0.24, +0.36]** (MNIST continuation), −1.01 [−1.15, −0.88] (CIFAR-10 retrain),
+  −0.51 [−0.67, −0.34] (CIFAR-10 continuation). The weight-only and functional-only columns are in
+  `results_remote/cwup/*/*.md`.
+- **Findings, in the proposal's order:**
+  1. **Z1 (general statistics) never helps.** It is worse than Z0 under every loss in all four settings
+     (for example −0.61 to −0.92 points for the combined loss on both retrains).
+  2. **Z2 (gradient statistics) helps in three of four settings**, by +0.06 (MNIST continuation), +0.38
+     (CIFAR-10 retrain) and +0.54 (CIFAR-10 continuation) points over Z0, and hurts in the MNIST retrain
+     (−0.29). On CIFAR-10 continuation it nearly doubles the gain (+0.64 → +1.18).
+  3. **Z3 (structured) adds nothing over Z2.** It is equal or slightly lower in all four.
+  4. **Loss.** Weight loss alone is the worst in three of four settings (on MNIST continuation it
+     beats the functional loss alone), and with Z1–Z3 it is worse still on the retrains (−2.1 to −3.6
+     points). The combined loss is the best at both Z0 and Z2 in all four settings. The conclusion of
+     E7 holds with information.
+  5. **Against fine-tuning on the same budget, CWUP wins in one setting of four** (MNIST continuation,
+     +0.30 over fine-tuning) and loses clearly on CIFAR-10 (−0.51 and −1.01), where fine-tuning gains +1.69.
+  6. **The contrastive term collapsed.** At μ=1, τ=0.1 the predicted change shrank to almost nothing in all
+     four settings (gain −0.00 to +0.21, cosine with the true change 0.02–0.16, against 0.4–0.6 on MNIST and
+     0.2–0.3 on CIFAR-10 without it), so it is not a fair test of the idea. It did raise behavioural
+     specificity on MNIST continuation (Z2: logit gap +0.17 against +0.12 without it), with no accuracy gain.
+- **Behavioural specificity** (logit-change gap) roughly doubles with Z2 and Z3 on both retrains and on MNIST
+  continuation (for example +0.17 against +0.10 on CIFAR-10 retrain), even where accuracy falls.
+- **Reading:** the premise holds only partly. Gradient statistics carry usable information about the new
+  data, but not enough to beat simply fine-tuning on the same labelled sample on CIFAR-10, and general
+  statistics hurt. Fine-tuning costs the same order as computing the statistics (tens of gradient steps
+  on the sample against eight minibatch gradients), so there is no clear compute advantage either.
+- **Caveats and untested explanations:**
+  - 40 training seeds against 12 to 60 extra features per unit. We suspected overfitting. **Tested in E22:**
+    with 200 seeds the harm disappears, and shuffled statistics show the gradient statistics do carry
+    information.
+  - No hyperparameters were tuned for CWUP (code size, hidden width, steps, weight decay, feature scaling).
+  - The fine-tuning baseline's settings were picked on the seeds it is scored on, which favours it.
+  - The contrastive term was run once with an untuned weight. **Followed up in E22** with a repaired form,
+    a warm-up and smaller weights; it still does not help accuracy.
+  - The sample is 2048 labelled images, about 4–5% of the new data in the retrains.
+
+## E22. CWUP controls: shuffled statistics, 200 seeds, contrastive variants
+
+Three follow-ups to E21, each testing an explanation or a repair. Same setup as E21 (labelled sample of
+2048 new images per seed, combined loss unless stated, 5-fold cross-validation, the same fine-tuning
+baseline); results in `results_remote/cwup_followup/`.
+
+**1. Shuffled statistics.** Each seed receives another seed's statistics (a cyclic shift, so no seed keeps
+its own). If a gain survives, it did not come from the information. Gain over copying in points; the
+information effect is real minus shuffled, with a 95% CI from the paired per-seed difference; the feature
+cost is shuffled minus Z0.
+
+| | level | real | shuffled | information effect | feature cost |
+|---|---|---|---|---|---|
+| MNIST retrain (Z0 +0.37) | Z1 / Z2 / Z3 | −0.24 / +0.08 / −0.06 | −0.47 / −0.07 / −0.42 | +0.23 (n.s.) / +0.15 (n.s.) / **+0.36** [+0.15, +0.60] | −0.84 / −0.44 / −0.79 |
+| MNIST continuation (Z0 +0.50) | Z1 / Z2 / Z3 | +0.25 / +0.56 / +0.53 | +0.18 / +0.37 / +0.34 | +0.07 (n.s.) / **+0.19** [+0.14, +0.24] / **+0.19** [+0.14, +0.25] | −0.32 / −0.13 / −0.16 |
+| CIFAR-10 retrain (Z0 +0.29) | Z1 / Z2 / Z3 | −0.63 / +0.68 / +0.52 | −0.91 / −0.35 / −0.67 | +0.27 [+0.02, +0.53] / **+1.03** [+0.82, +1.24] / **+1.20** [+1.01, +1.39] | −1.20 / −0.64 / −0.96 |
+| CIFAR-10 continuation (Z0 +0.64) | Z1 / Z2 / Z3 | −0.08 / +1.18 / +1.04 | −0.22 / +0.23 / +0.07 | +0.14 (n.s.) / **+0.95** [+0.78, +1.13] / **+0.97** [+0.82, +1.12] | −0.86 / −0.41 / −0.57 |
+
+- **Gradient statistics (Z2, Z3) carry real information**: real beats shuffled by 0.19 to 1.20 points in
+  three of four settings (MNIST retrain: Z3 only).
+- **General statistics (Z1) carry almost none**: real is indistinguishable from shuffled in three of four.
+- **Adding features costs**: shuffled statistics always land below Z0 (0.13 to 1.20 points).
+
+**2. 200 seeds** (160 training seeds per fold instead of 40; the MNIST zoo of 200 seeds). Combined loss, gain
+over copying [95% CI] and the paired difference from Z0:
+
+| | 40 seeds | 200 seeds |
+|---|---|---|
+| retrain (γ=+4.14): Z0 | +0.37 | +0.43 [+0.40, +0.47] |
+| Z1 | −0.24 | +0.48 (+0.05 [+0.01, +0.08]) |
+| Z2 | +0.08 | **+0.53** [+0.49, +0.57] (+0.10 [+0.06, +0.14]) |
+| Z3 | −0.06 | +0.51 (+0.07 [+0.04, +0.10]) |
+| fine-tune, same sample | +0.26 | +0.22 [+0.20, +0.25]; Z2 minus fine-tune +0.31 [+0.26, +0.35] |
+| continuation k=200 (γ=+1.08): Z0 | +0.50 | +0.50 [+0.49, +0.52] |
+| Z1 | +0.25 | +0.54 (+0.04 [+0.02, +0.05]) |
+| Z2 | +0.56 | **+0.64** [+0.61, +0.66] (+0.14 [+0.12, +0.16]) |
+| Z3 | +0.53 | +0.63 (+0.13 [+0.11, +0.15]) |
+| fine-tune, same sample | +0.26 | +0.22; Z2 minus fine-tune +0.42 [+0.40, +0.43] |
+
+With the weight loss alone the harm also disappears (retrain: Z1 −1.59, Z2 −1.48 against Z0 −1.57, where
+40 seeds gave −2.57, −2.14 against −1.68). **The harm from extra information at 40 seeds was overfitting.**
+At 200 seeds every level is at or above Z0, Z2 is best, and CWUP beats the budget-matched fine-tuning by
++0.31 (retrain) and +0.42 (continuation) points. Z2 closes 13% of the retrain gap and 59% of the continuation
+gain (0.64 of 1.08). The logit-change gap on continuation rises from +0.047 (Z0) to +0.142 (Z2).
+
+**3. Contrastive variants.** The collapse of E21 came from the cosine form dividing by the norm of the
+predicted change, whose gradient grows as that norm shrinks. New: a `dot` form (no division by the
+predicted norm, scaled by the typical true change) and a linear warm-up over half of training, with
+μ ∈ {0.1, 0.3}. Combined loss, gain in points:
+
+| | no contrastive | dot 0.1 | dot 0.3 | cosine 0.1 | cosine 0.3 |
+|---|---|---|---|---|---|
+| MNIST retrain, Z0 / Z2 | +0.37 / +0.08 | +0.36 / −0.01 | +0.32 / −0.35 | −0.04 / +0.04 | +0.02 / +0.09 |
+| MNIST continuation, Z0 / Z2 | +0.50 / +0.57 | +0.44 / +0.33 | +0.26 / −0.05 | +0.26 / +0.32 | +0.01 / +0.11 |
+| CIFAR-10 retrain, Z0 / Z2 | +0.29 / +0.68 | +0.05 / +0.27 | −0.61 / −1.21 | +0.00 / +0.44 | −0.35 / −0.02 |
+| CIFAR-10 continuation, Z0 / Z2 | +0.64 / +1.18 | +0.59 / +0.89 | +0.38 / −0.01 | +0.60 / +1.04 | +0.47 / +0.88 |
+
+- **No variant improves accuracy** in any of the eight Z0/Z2 comparisons. The dot form at 0.1 is roughly
+  neutral at Z0 (−0.01 to −0.06 on three of four) and costs 0.1 to 0.4 at Z2; at 0.3 it hurts clearly.
+- **The dot form avoids the collapse**: the cosine of the predicted weight change with the true change stays
+  at 0.5–0.6 on MNIST (0.02–0.09 in E21). The cosine form still shrinks the change on MNIST even with warm-up (cosine with the true change 0.14–0.33 at μ=0.3 and 0.1 on retrain, 0.19–0.31 at μ=0.3 on continuation, gain ≈0).
+- **Behavioural specificity does rise** (for example MNIST continuation Z2, cosine 0.1: logit gap +0.185
+  against +0.121) **without any accuracy gain**, so specificity is not what limits accuracy here.
+
+**Conclusions.**
+- Gradient statistics of a labelled sample are real, usable information about the new data (E22.1), and with
+  enough training seeds a CWUP using them beats fine-tuning on the same sample on MNIST (E22.2).
+- The harm seen in E21 was overfitting from too few training seeds, not a property of the information.
+- The Saturn-style contrastive term does not help accuracy in any setting we tried.
+
+**Caveats.**
+- The 200-seed test covers MNIST only. CIFAR-10 has no 200-seed zoo and still loses to fine-tuning
+  (+1.69 against +1.18), so we do not know whether more seeds close that gap.
+- No CWUP hyperparameters were tuned (code size, hidden width, steps, weight decay, feature scaling), and the
+  fine-tuning baseline's settings were chosen on the seeds it is scored on, which favours it.
+- The shuffle control tests information about a seed's own network and sample; because seeds have different
+  initialisations, another seed's unit-level features also do not line up with this seed's units.
+- The contrastive term was run at four settings with one temperature (0.1) and 40 training seeds per fold, so
+  in-batch negatives number at most 39.
+
+## Summary after E14–E22
 
 - Predicting the large-data weights from weights alone is limited by missing information:
   the source holds nothing about the extra data (E14), the history along the size axis
@@ -505,6 +859,21 @@ labelled images) and `mean_shift` (source plus the mean residual of the training
   survives the brief fine-tune and mean-shift controls but not on CIFAR-10.
 - The regressors are seed-specific in weight space but barely in behaviour; fine-tuning, which
   sees the data, is the reverse (E17).
+- A continuation target changes the picture on MNIST (E18): the same regressor closes 25–51% of
+  the gain at every horizon from 25 to 800 steps, against 7% for an independent retrain. E19
+  shows what it learned: a *task-specific* update rule. Its change aligns with the gradient's
+  sign as strongly as the true change does, and it fails, and does harm, on another task. On
+  CIFAR-10 the effect is weak: it loses at 100 steps and gains 22% at 400.
+- Used as NiNo uses it, periodically jumping along a run, the predictor saves 11–19% of the real Adam
+  steps on MNIST and none on CIFAR-10 (E20), well below NiNo's reported 50%, and velocity extrapolation
+  is close behind on MNIST.
+- Given a summary of the new data (CWUP, E21), gradient statistics raise the gain in three of four settings
+  (up to +0.54 points over the weights-only control), general statistics hurt in all four, and fine-tuning on
+  the same labelled sample still wins on CIFAR-10. The contrastive term collapsed at its first setting.
+- E22: the gradient statistics carry real information (real beats shuffled by 0.19 to 1.20 points), the harm
+  at 40 seeds was overfitting (at 200 seeds every level is at or above the weights-only control), and with
+  200 seeds CWUP beats budget-matched fine-tuning on MNIST (+0.31 retrain, +0.42 continuation). The
+  contrastive term never improved accuracy.
 - Open: a predictor given a summary of the new data, a contrastive term on the *change in
   outputs* (which has headroom: 0.01–0.10 for the regressors against 0.09–0.27 for
   fine-tuning), and the other-seed-teacher warm start.

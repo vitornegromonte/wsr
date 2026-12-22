@@ -1,0 +1,11 @@
+{
+  "mse_src_tgt": 0.004284038719203069,
+  "mse_tgt_alt": 0.0015727422378426213,
+  "cos_src_tgt": 0.7391084590075607,
+  "cos_tgt_alt": 0.9142544475899338,
+  "noise_share_of_src_tgt_distance": 0.18268522197518494,
+  "acc_source": 0.9230039715766907,
+  "acc_target": 0.9647360444068909,
+  "acc_alt_target": 0.9647438526153564,
+  "acc_average_of_two_targets": 0.9634078741073608
+}

@@ -1,0 +1,152 @@
+{
+  "baseline": {
+    "median_steps": 1400.0,
+    "fraction_reached": 1.0
+  },
+  "100": {
+    "jumps_per_run": 12,
+    "methods": {
+      "mean_shift": {
+        "median_steps": 1300.0,
+        "fraction_reached": 1.0,
+        "steps_minus_baseline": {
+          "mean": -50.255,
+          "low": -78.0,
+          "high": -24.0
+        },
+        "speedup_median": 1.0769230769230769,
+        "accuracy_gain_at_budget_points": {
+          "300": 0.0718001127243042,
+          "600": 0.05820035934448242,
+          "900": 0.060399770736694336,
+          "1200": 0.047600746154785156,
+          "1500": 0.0251997709274292
+        }
+      },
+      "velocity": {
+        "median_steps": 1200.0,
+        "fraction_reached": 1.0,
+        "steps_minus_baseline": {
+          "mean": -171.931,
+          "low": -208.0499999999999,
+          "high": -138.0
+        },
+        "speedup_median": 1.1666666666666667,
+        "accuracy_gain_at_budget_points": {
+          "300": 0.20879971981048584,
+          "600": 0.25679969787597656,
+          "900": 0.23339951038360596,
+          "1200": 0.1856001615524292,
+          "1500": 0.13839983940124512
+        }
+      },
+      "weight_only": {
+        "median_steps": 1200.0,
+        "fraction_reached": 1.0,
+        "steps_minus_baseline": {
+          "mean": -161.715,
+          "low": -192.0,
+          "high": -133.95000000000027
+        },
+        "speedup_median": 1.1666666666666667,
+        "accuracy_gain_at_budget_points": {
+          "300": 0.14740025997161865,
+          "600": 0.19560027122497559,
+          "900": 0.20599949359893802,
+          "1200": 0.17840003967285156,
+          "1500": 0.12059938907623291
+        }
+      },
+      "functional": {
+        "median_steps": 1200.0,
+        "fraction_reached": 1.0,
+        "steps_minus_baseline": {
+          "mean": -159.844,
+          "low": -190.0,
+          "high": -130.0
+        },
+        "speedup_median": 1.1666666666666667,
+        "accuracy_gain_at_budget_points": {
+          "300": 0.1465996503829956,
+          "600": 0.19060015678405762,
+          "900": 0.2097991704940796,
+          "1200": 0.19060003757476807,
+          "1500": 0.11899995803833008
+        }
+      }
+    }
+  },
+  "200": {
+    "jumps_per_run": 8,
+    "methods": {
+      "mean_shift": {
+        "median_steps": 1300.0,
+        "fraction_reached": 1.0,
+        "steps_minus_baseline": {
+          "mean": -56.072,
+          "low": -84.0,
+          "high": -30.0
+        },
+        "speedup_median": 1.0769230769230769,
+        "accuracy_gain_at_budget_points": {
+          "300": 0.08720004558563232,
+          "600": 0.09300005435943604,
+          "900": 0.05119943618774414,
+          "1200": 0.051600098609924316,
+          "1500": 0.040399909019470215
+        }
+      },
+      "velocity": {
+        "median_steps": 1200.0,
+        "fraction_reached": 1.0,
+        "steps_minus_baseline": {
+          "mean": -229.959,
+          "low": -270.0,
+          "high": -192.0
+        },
+        "speedup_median": 1.1666666666666667,
+        "accuracy_gain_at_budget_points": {
+          "300": 0.33599984645843506,
+          "600": 0.38959991931915283,
+          "900": 0.35299956798553467,
+          "1200": 0.24380016326904294,
+          "1500": 0.18819975852966309
+        }
+      },
+      "weight_only": {
+        "median_steps": 1100.0,
+        "fraction_reached": 1.0,
+        "steps_minus_baseline": {
+          "mean": -259.752,
+          "low": -300.0,
+          "high": -222.0
+        },
+        "speedup_median": 1.2727272727272727,
+        "accuracy_gain_at_budget_points": {
+          "300": 0.2728005647659302,
+          "600": 0.38700032234191895,
+          "900": 0.36179935932159424,
+          "1200": 0.25919997692108154,
+          "1500": 0.20599985122680664
+        }
+      },
+      "functional": {
+        "median_steps": 1200.0,
+        "fraction_reached": 1.0,
+        "steps_minus_baseline": {
+          "mean": -255.895,
+          "low": -294.0,
+          "high": -218.0
+        },
+        "speedup_median": 1.1666666666666667,
+        "accuracy_gain_at_budget_points": {
+          "300": 0.285599946975708,
+          "600": 0.3894002437591553,
+          "900": 0.3585996627807617,
+          "1200": 0.25460004806518555,
+          "1500": 0.19859957695007327
+        }
+      }
+    }
+  }
+}

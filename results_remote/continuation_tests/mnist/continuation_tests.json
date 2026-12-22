@@ -1,0 +1,194 @@
+{
+  "100": {
+    "gamma_points": 0.6319998297840357,
+    "true_change_cos_with_neg_grad": 0.10671647895015209,
+    "true_change_cos_with_sign_grad": 0.3394349755901309,
+    "methods": {
+      "mean_shift": {
+        "gain_points": -0.032392272260040045,
+        "gain_low": -0.06839944151579402,
+        "gain_high": 0.0006059348572761973,
+        "kappa": -0.05125360915225087,
+        "cos_with_true_change": 0.055776458439106016,
+        "cos_with_neg_grad": 0.008849834737430791,
+        "cos_with_sign_grad": 0.024018694284591885,
+        "residual_gap": {
+          "mean": -5.2715437695750276e-05,
+          "low": -0.004890612544056921,
+          "high": 0.004639798837757931,
+          "n_resamples": 2000
+        },
+        "logit_change_gap": {
+          "mean": 0.03095638161357338,
+          "low": -0.010581295926362637,
+          "high": 0.07584014863108826,
+          "n_resamples": 2000
+        }
+      },
+      "weight_only": {
+        "gain_points": 0.24589949753135443,
+        "gain_low": 0.2028001385042444,
+        "gain_high": 0.28959979536011815,
+        "kappa": 0.38908158822666483,
+        "cos_with_true_change": 0.5660737237589883,
+        "cos_with_neg_grad": 0.05817714018565397,
+        "cos_with_sign_grad": 0.3306685331114336,
+        "residual_gap": {
+          "mean": 0.5469889054570924,
+          "low": 0.5420924583980085,
+          "high": 0.5517469937086839,
+          "n_resamples": 2000
+        },
+        "logit_change_gap": {
+          "mean": 0.03441658325041124,
+          "low": -0.0034512327315330297,
+          "high": 0.06966426593743169,
+          "n_resamples": 2000
+        }
+      },
+      "functional": {
+        "gain_points": 0.31579872593283653,
+        "gain_low": 0.27919040992856026,
+        "gain_high": 0.35260393749922514,
+        "kappa": 0.49968166295353267,
+        "cos_with_true_change": 0.5603329485134338,
+        "cos_with_neg_grad": 0.05908711114948868,
+        "cos_with_sign_grad": 0.3302643218138745,
+        "residual_gap": {
+          "mean": 0.5394705906911119,
+          "low": 0.5346466824408506,
+          "high": 0.5440859550175159,
+          "n_resamples": 2000
+        },
+        "logit_change_gap": {
+          "mean": 0.06022422915342923,
+          "low": 0.024678514767023055,
+          "high": 0.09435586588782023,
+          "n_resamples": 2000
+        }
+      },
+      "other_teacher": {
+        "gain_points": 0.3170016221702099,
+        "gain_low": 0.2838012808933854,
+        "gain_high": 0.35199990728870034,
+        "kappa": 0.5015849802974383,
+        "cos_with_true_change": 0.5596928190061086,
+        "cos_with_neg_grad": 0.059024680804554766,
+        "cos_with_sign_grad": 0.33043853490497854,
+        "residual_gap": {
+          "mean": 0.5379974508824973,
+          "low": 0.5331278214580588,
+          "high": 0.5427937655984653,
+          "n_resamples": 2000
+        },
+        "logit_change_gap": {
+          "mean": 0.06249948654764243,
+          "low": 0.028410777733972024,
+          "high": 0.09687924922927939,
+          "n_resamples": 2000
+        }
+      }
+    },
+    "teacher_ablation_points": {
+      "functional_minus_other_teacher": -0.0012028989658574574,
+      "low": -0.017599821148905903,
+      "high": 0.015004867673269447
+    }
+  },
+  "400": {
+    "gamma_points": 1.8643997609615326,
+    "true_change_cos_with_neg_grad": 0.10045494275052556,
+    "true_change_cos_with_sign_grad": 0.38970078428904537,
+    "methods": {
+      "mean_shift": {
+        "gain_points": -1.0044063441455364,
+        "gain_low": -1.1190000036731362,
+        "gain_high": -0.890195481479168,
+        "kappa": -0.53872906721868,
+        "cos_with_true_change": 0.09339333698441032,
+        "cos_with_neg_grad": 0.011117244683108865,
+        "cos_with_sign_grad": 0.033765340172317866,
+        "residual_gap": {
+          "mean": -1.1695787192717295e-05,
+          "low": -0.005453202455224659,
+          "high": 0.0056049206815704435,
+          "n_resamples": 2000
+        },
+        "logit_change_gap": {
+          "mean": 0.028562338591886807,
+          "low": -0.0015483569031217166,
+          "high": 0.058801858771063927,
+          "n_resamples": 2000
+        }
+      },
+      "weight_only": {
+        "gain_points": 0.47724461182951927,
+        "gain_low": 0.39959001704119146,
+        "gain_high": 0.546199781820178,
+        "kappa": 0.25597761908282396,
+        "cos_with_true_change": 0.6771518578977553,
+        "cos_with_neg_grad": 0.06675605640837319,
+        "cos_with_sign_grad": 0.3634202519150472,
+        "residual_gap": {
+          "mean": 0.6487428720888562,
+          "low": 0.6442051585294137,
+          "high": 0.6534398391999637,
+          "n_resamples": 2000
+        },
+        "logit_change_gap": {
+          "mean": 0.04191540583028657,
+          "low": 0.015385305677816798,
+          "high": 0.06798346909738576,
+          "n_resamples": 2000
+        }
+      },
+      "functional": {
+        "gain_points": 0.6997974123805761,
+        "gain_low": 0.6603992986492813,
+        "gain_high": 0.7400046591646969,
+        "kappa": 0.3753472978454296,
+        "cos_with_true_change": 0.6579610939697998,
+        "cos_with_neg_grad": 0.06505965196566106,
+        "cos_with_sign_grad": 0.3589164541040259,
+        "residual_gap": {
+          "mean": 0.6248759097846114,
+          "low": 0.6203605645271022,
+          "high": 0.629631971219569,
+          "n_resamples": 2000
+        },
+        "logit_change_gap": {
+          "mean": 0.04402003290106749,
+          "low": 0.025052762373920682,
+          "high": 0.0641470904036172,
+          "n_resamples": 2000
+        }
+      },
+      "other_teacher": {
+        "gain_points": 0.6620010361075401,
+        "gain_low": 0.6126005609985441,
+        "gain_high": 0.7106103678233922,
+        "kappa": 0.35507461970823484,
+        "cos_with_true_change": 0.6570257787558359,
+        "cos_with_neg_grad": 0.06382414340558973,
+        "cos_with_sign_grad": 0.3592568466642665,
+        "residual_gap": {
+          "mean": 0.6231524978404288,
+          "low": 0.6185479918906244,
+          "high": 0.6277694730093686,
+          "n_resamples": 2000
+        },
+        "logit_change_gap": {
+          "mean": 0.04494496887744682,
+          "low": 0.02721265673212945,
+          "high": 0.06380364238308438,
+          "n_resamples": 2000
+        }
+      }
+    },
+    "teacher_ablation_points": {
+      "functional_minus_other_teacher": 0.037796367541886866,
+      "low": 0.014800188291701486,
+      "high": 0.06119954923633486
+    }
+  }
+}
