@@ -167,6 +167,9 @@ class NewDataStats:
         raise ValueError(f"unknown level {level!r}")
 
 
+GRAD_CHUNK = 20  # seeds per gradient call
+
+
 def compute_stats(flats: np.ndarray, x: np.ndarray, y: np.ndarray) -> NewDataStats:
     """Statistics of each seed's sample ``(x[s], y[s])`` for its source network ``flats[s]``.
 
@@ -202,7 +205,18 @@ def compute_stats(flats: np.ndarray, x: np.ndarray, y: np.ndarray) -> NewDataSta
     m = N_MINIBATCHES
     xm = xs.reshape(k, m, b // m, -1)
     ym = ys.reshape(k, m, b // m)
-    g_mb = np.asarray(_grad_minibatches(ws, xm, ym))  # (K, M, P)
+    # Chunked over seeds: all of them at once needs K*M*(B/M)*hidden activations per layer, which
+    # does not fit on the GPU for large budgets.
+    g_mb = np.concatenate(
+        [
+            np.asarray(
+                _grad_minibatches(
+                    ws[i : i + GRAD_CHUNK], xm[i : i + GRAD_CHUNK], ym[i : i + GRAD_CHUNK]
+                )
+            )
+            for i in range(0, k, GRAD_CHUNK)
+        ]
+    )  # (K, M, P)
     g_units = _unit_layout(g_mb)  # (K, M, H, D)
     grad_mean = g_units.mean(axis=1)  # (K, H, D)
     norm = np.linalg.norm(grad_mean, axis=-1)
@@ -232,7 +246,17 @@ def compute_stats(flats: np.ndarray, x: np.ndarray, y: np.ndarray) -> NewDataSta
     out_row, bias = grad_mean[..., IN_DIM + 1 :], grad_mean[..., IN_DIM]
     cos_in = _cos(grad_mean[..., :IN_DIM], w_units[..., :IN_DIM])
     cos_out = _cos(out_row, w_units[..., IN_DIM + 1 :])
-    g_cls = np.asarray(_grad_classes(ws, xs, ys, jnp.arange(NUM_CLASSES)))  # (K, C, P)
+    classes = jnp.arange(NUM_CLASSES)
+    g_cls = np.concatenate(
+        [
+            np.asarray(
+                _grad_classes(
+                    ws[i : i + GRAD_CHUNK], xs[i : i + GRAD_CHUNK], ys[i : i + GRAD_CHUNK], classes
+                )
+            )
+            for i in range(0, k, GRAD_CHUNK)
+        ]
+    )  # (K, C, P)
     cls_norm = np.linalg.norm(_unit_layout(g_cls), axis=-1).transpose(0, 2, 1)  # (K, H, C)
     centred = g_units - g_units.mean(axis=1, keepdims=True)  # (K, M, H, D)
     sv = np.linalg.svd(

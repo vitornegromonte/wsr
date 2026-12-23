@@ -92,7 +92,7 @@ For comparison, the independent retrain closes 7% of the gap. Why it works, and 
   2,048-image labelled sample are real information: they beat statistics shuffled across seeds by 0.19 to
   1.20 points. With 40 training seeds the extra features overfit and general statistics hurt; with 160 the
   harm disappears, and on MNIST CWUP beats fine-tuning on the same sample (+0.31 points on retrains, +0.42 on
-  continuations). On CIFAR-10 with 200 seeds, CWUP gets within 0.13 to 0.28 points of fine-tuning (+1.43 and +1.58 against +1.71) but still loses; with held-out tuning on both sides it still trails on retrains (−0.37) and ties on continuations (+0.09, n.s.). A
+  continuations). On CIFAR-10 with 200 seeds, CWUP gets within 0.13 to 0.28 points of fine-tuning (+1.43 and +1.58 against +1.71) but still loses; with held-out tuning on both sides it still trails on retrains (−0.37) and ties on continuations (+0.09, n.s.). The budget decides: on continuations CWUP leads by 0.6–0.7 points at 512–1024 labelled images and loses from 4096; fine-tuning scales with the sample and CWUP barely does. A
   contrastive term between seeds never improved accuracy.
 - **Used as NiNo uses it, it saves few steps.** Jumping along an Adam run every 100 steps (NiNo's
   protocol, run with our predictor, not NiNo's own model), the predictor saves 11–19% of the real
@@ -292,6 +292,7 @@ The Hypothesis tests recompile JAX for each new shape, so the full suite takes a
 
 ## Status
 
-Experiments E1–E21 are done and logged. Open: a predictor given a summary of the new data,
-a contrastive term on the change in outputs (see the `saturn-ideas` branch), an event-
-forecasting test, and a warm start from a predictor trained with another seed's teacher.
+Experiments E1–E24 are done and logged. Open: unit interaction (a pooled context per unit), a
+history-based predictor from one run's checkpoints, a prompted metric, more datasets and a
+CNN, a wider fine-tuning grid (its best settings sit at the grid's edge), and an event-
+forecasting test.

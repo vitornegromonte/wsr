@@ -35,6 +35,7 @@ a 2-GPU workstation (RTX PRO 6000), using **GPU 0 only** (`CUDA_VISIBLE_DEVICES=
 | E21 | CWUP: predictor conditioned on a summary of the new data | Does information about the new data let the predictor learn the update? | done (4 settings) | `results_remote/cwup/` |
 | E22 | CWUP controls: shuffled statistics, 200 seeds, contrastive variants | Is the information real, and was the harm overfitting? | done | `results_remote/cwup_followup/` |
 | E23 | Held-out tuning of CWUP and fine-tuning (CIFAR-10) | Does fair tuning change the verdict against fine-tuning? | done | `results_remote/cwup_tuning/` |
+| E24 | Labelled budget sweep, 512 to 8192 images (CIFAR-10) | Where do CWUP and fine-tuning cross? | done | `results_remote/cwup_tuning/budget/` |
 
 ## E1. Model zoo
 
@@ -902,7 +903,46 @@ predicted norm, scaled by the typical true change) and a linear warm-up over hal
   - Feature scaling, the statistics' own design and the contrastive term were not tuned.
   - One labelled budget (2048 images) and one dataset pair.
 
-## Summary after E14–E23
+## E24. Labelled budget sweep: where CWUP and fine-tuning cross (CIFAR-10, 200 seeds)
+
+- **Question:** E23 left CWUP level with fine-tuning on continuations and behind on retrains at 2048
+  labelled images. How does the comparison change with the size of the labelled sample?
+- **Setup:** the E23 protocol (held-out tuning of both methods on 40 validation seeds and test half A,
+  scored on 160 other seeds and half B), Z2 with the combined loss, at 512, 1024, 4096 and 8192 images,
+  with 12 random CWUP configurations plus the default per budget (E23's 2048 used 30). Results in
+  `results_remote/cwup_tuning/budget/`.
+- **Result** (gain over copying in points; Z2 minus tuned fine-tuning with 95% CI):
+
+  | images | fine-tune | retrain Z2 (γ=+6.95) | Z2 − fine-tune | continuation Z2 (γ=+3.13) | Z2 − fine-tune |
+  |---|---|---|---|---|---|
+  | 512 | +0.82 | +0.85 | +0.03 [−0.06, +0.13] | +1.54 | **+0.72** [+0.63, +0.81] |
+  | 1024 | +1.14 | +1.07 | −0.07 [−0.16, +0.03] | +1.74 | **+0.61** [+0.51, +0.70] |
+  | 2048 (E23) | +1.62 | +1.26 | **−0.37** [−0.47, −0.27] | +1.72 | +0.09 [−0.01, +0.19] |
+  | 4096 | +2.24 | +1.44 | **−0.80** [−0.88, −0.71] | +2.05 | **−0.19** [−0.28, −0.10] |
+  | 8192 | +2.78 | +1.53 | **−1.24** [−1.34, −1.14] | +2.21 | **−0.57** [−0.66, −0.48] |
+
+- **Reading:**
+  - **Fine-tuning scales with the sample and CWUP barely does.** Over a 16-fold increase in images,
+    fine-tuning gains +0.82 → +2.78; CWUP gains +0.85 → +1.53 on retrains and +1.54 → +2.21 on
+    continuations. Statistics of more images add little to a predictor that does not take those images'
+    gradients itself.
+  - **CWUP is useful only when the sample is small.** On continuations it beats fine-tuning by 0.6–0.7
+    points at 512–1024 images, ties at 2048 and loses from 4096. On retrains it never wins; it ties at
+    512–1024 and loses from 2048.
+  - So the earlier "CWUP matches fine-tuning" was a statement about one budget; it holds at about 2048
+    for continuations and fails beyond.
+- **Caveats:**
+  - Fine-tuning's chosen settings sit at the edge of its grid: the lowest learning rate (1e-4) at every
+    budget, and 170–190 of at most 200 steps at 4096 and 8192. A wider grid could raise fine-tuning at
+    large budgets, so the large-budget losses of CWUP are, if anything, understated. At 512 the chosen
+    10 steps is the minimum of the grid.
+  - 12 random CWUP configurations per budget, one search seed and one split; the budgets share validation seeds.
+  - Statistics were computed in chunks of 20 seeds at 8192 images because they did not fit in memory;
+    a test checks that chunking leaves the statistics unchanged.
+  - Fine-tuning cost grows with the sample, while CWUP's statistics cost grows only linearly in a
+    cheap forward and gradient pass; compute was not measured, so no cost advantage is claimed.
+
+## Summary after E14–E24
 
 - Predicting the large-data weights from weights alone is limited by missing information:
   the source holds nothing about the extra data (E14), the history along the size axis
@@ -924,6 +964,9 @@ predicted norm, scaled by the typical true change) and a linear warm-up over hal
 - Given a summary of the new data (CWUP, E21), gradient statistics raise the gain in three of four settings
   (up to +0.54 points over the weights-only control), general statistics hurt in all four, and fine-tuning on
   the same labelled sample still wins on CIFAR-10. The contrastive term collapsed at its first setting.
+- E24: CWUP's advantage over fine-tuning exists only with small labelled samples: on CIFAR-10 continuations
+  it leads by 0.6–0.7 points at 512–1024 images, ties at 2048 and loses from 4096 (−0.57 at 8192); on
+  retrains it never wins. Fine-tuning scales with the sample (+0.82 → +2.78), CWUP much less.
 - E23: with held-out tuning on both sides, CWUP (Z2) still trails fine-tuning on CIFAR-10 retrain (−0.37
   points) and ties it on continuation (+0.09, interval includes zero). Tuning did not rescue the retrain.
 - E22: the gradient statistics carry real information (real beats shuffled by 0.19 to 1.20 points), the harm

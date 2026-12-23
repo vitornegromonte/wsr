@@ -106,6 +106,7 @@ fine-tuning gets the same sample. Gain over copying, in points:
 | gradient statistics help over weights only | yes (+0.10 retrain, +0.14 continuation, 200 seeds) | yes (+0.85, +0.69, 200 seeds, held-out tuning) |
 | beats fine-tuning on the same sample | yes with 200 seeds (+0.31 retrain, +0.42 continuation) | no: −0.37 retrain, +0.09 continuation (n.s.), after held-out tuning of both |
 | general statistics | harm at 40 seeds, neutral at 200 | harm at 40 seeds, neutral at 200 |
+| as the labelled sample grows (512 to 8192 images) | not run | leads fine-tuning by 0.6 to 0.7 points on continuations at 512 to 1024 images, ties at 2048, loses from 4096; never wins on retrains (E24) |
 
 Gradient statistics beat statistics shuffled across seeds by 0.19 to 1.20 points, so they carry real
 information. The harm at 40 seeds was overfitting (E22). A contrastive term between seeds never

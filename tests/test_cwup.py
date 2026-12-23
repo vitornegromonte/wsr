@@ -222,3 +222,15 @@ def test_contrastive_variants_train_stably_and_move_the_prediction(world, mode, 
     pred = reg.predict(src, st, np.arange(K))
     assert np.isfinite(pred).all()
     assert not np.allclose(pred, src)
+
+
+def test_statistics_do_not_depend_on_the_gradient_chunk_size(world, monkeypatch) -> None:
+    import weight_space.new_data as nd
+
+    src, _, st, x, y = world
+    monkeypatch.setattr(
+        nd, "GRAD_CHUNK", 3
+    )  # K=4 is not a multiple of 3, so the last chunk is short
+    chunked = nd.compute_stats(src, x, y)
+    for name in ("grad_mean", "grad_scalars", "glob2", "struct", "act_class"):
+        np.testing.assert_allclose(getattr(chunked, name), getattr(st, name), rtol=1e-4, atol=1e-6)
