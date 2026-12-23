@@ -44,11 +44,12 @@ Each gap is a difference from the positive results, with the evidence from our o
 | gap | experiment | status | what would count as a positive result |
 |---|---|---|---|
 | G1, G2 | **E18, continuation targets.** Redefine the target as the source continued for k steps on the larger set, for k from 25 to 800, with two continuations that differ only in batch order. Report the noise share, the achievable gain, and our predictors, and the second continuation as an oracle. | **done (MNIST)**: see section 3a | a horizon at which a weights-only predictor beats mean shift and copying by a margin, with the weight error well below copying's |
-| G4 | **E21, unit interaction.** Give each unit a pooled summary of all units (a Deep Sets context), which keeps permutation equivariance. Compare with the current per-unit network on E18 and on the original pair. | planned | a higher output-change specificity and accuracy gain than the context-free network |
-| G3 | **E22, history from the same run.** Predict k steps ahead from the last *several* checkpoints of one run, as NiNo does. E20 used the current weights plus a velocity baseline; a learned predictor of the history is not yet tested. In our setting this replaces the size axis, where the history did not help (E16). | planned | beats the velocity baseline of E20 at some horizon |
+| G4 | **E24, unit interaction.** Give each unit a pooled summary of all units (a Deep Sets context), which keeps permutation equivariance. Compare with the current per-unit network on E18 and on the original pair. | planned | a higher output-change specificity and accuracy gain than the context-free network |
+| G3 | **E25, history from the same run.** Predict k steps ahead from the last *several* checkpoints of one run, as NiNo does. E20 used the current weights plus a velocity baseline; a learned predictor of the history is not yet tested. In our setting this replaces the size axis, where the history did not help (E16). | planned | beats the velocity baseline of E20 at some horizon |
 | G6 | **E20, NiNo-style periodic jumps.** Adam trains; every 100 real steps a predictor jumps the weights k steps ahead for free. Count real steps to the goal against plain Adam, with mean-shift and velocity-extrapolation jumps in the same loop. | **done**: see section 3c | fewer real steps than plain Adam and than the velocity baseline |
-| G3 | **E23, prompted metric.** Condition the predictor on the target's accuracy or loss, as G.pt does. | optional | the prompted predictor beats the unprompted one |
-| G5 | **E24, breadth.** More datasets, widths and a small CNN. | proposal WP5/WP6 | the same pattern across settings, with the noise share predicting difficulty |
+| G1 | **E21–E23, CWUP.** Give the predictor a summary of a labelled sample of the new data (general, gradient or structured statistics) and train with weight, functional, combined or contrastive losses. Budget-matched against fine-tuning on the same sample, with controls (shuffled statistics, 200 seeds, held-out tuning). | **done (MNIST, CIFAR-10)**: see section 3d | beats fine-tuning on the same sample |
+| G3 | **E26, prompted metric.** Condition the predictor on the target's accuracy or loss, as G.pt does. | optional | the prompted predictor beats the unprompted one |
+| G5 | **E27, breadth.** More datasets, widths and a small CNN. | proposal WP5/WP6 | the same pattern across settings, with the noise share predicting difficulty |
 
 ### 3a. What E18 found
 
@@ -73,7 +74,7 @@ target definition and how much is the method. It showed a regime where predictio
    at 400 steps gains (22% of the gap).
 2. **E10 and E17 repeated in this regime (E19, done)**: the teacher still contributes about
    nothing (at most +0.04 points), and behavioural specificity is again small.
-3. **E21, unit interaction**, to raise the 44–61% of the reducible part.
+3. **E24, unit interaction**, to raise the 44–61% of the reducible part.
 4. **NiNo-style periodic jumps (E20, done)**: see section 3c.
 
 ### 3c. What the NiNo-style test found (E20)
@@ -94,6 +95,22 @@ the steps (1.17x to 1.27x on the median), which is far below NiNo's reported "up
 trivial velocity baseline is close behind. On CIFAR-10 they save nothing, while the simple
 baselines save about 6–9%. Each jump claims 100 or 200 virtual steps but delivers roughly 13–24
 real steps of progress.
+
+### 3d. What the CWUP tests found (E21–E23)
+
+The predictor is the per-unit network plus features of a 2,048-image labelled sample of the new data;
+fine-tuning gets the same sample. Gain over copying, in points:
+
+| | MNIST | CIFAR-10 |
+|---|---|---|
+| gradient statistics help over weights only | yes (+0.10 retrain, +0.14 continuation, 200 seeds) | yes (+0.85, +0.69, 200 seeds, held-out tuning) |
+| beats fine-tuning on the same sample | yes with 200 seeds (+0.31 retrain, +0.42 continuation) | no: −0.37 retrain, +0.09 continuation (n.s.), after held-out tuning of both |
+| general statistics | harm at 40 seeds, neutral at 200 | harm at 40 seeds, neutral at 200 |
+
+Gradient statistics beat statistics shuffled across seeds by 0.19 to 1.20 points, so they carry real
+information. The harm at 40 seeds was overfitting (E22). A contrastive term between seeds never
+improved accuracy. This is the first setting in which a predictor beat the fine-tuning baseline, on
+MNIST only; the absolute gains stay small (CWUP closes 13% of the MNIST retrain gap).
 
 ## 4. Why our warm-start numbers are not NiNo's 50%
 
