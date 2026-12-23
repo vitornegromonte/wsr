@@ -1,0 +1,135 @@
+\documentclass[twocolumn,10pt]{article}
+\usepackage[margin=0.75in,columnsep=0.25in]{geometry}
+\usepackage{amsmath,amssymb,mathtools,amsthm,booktabs,url}
+\providecommand{\E}{\mathbb{E}}
+\providecommand{\KL}{\operatorname{KL}}
+
+\title{CWUP: Can a Weight-Update Predictor Use a Summary of the New Data?}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A predictor that maps the weights of a network trained on few samples to the weights of a network trained on many cannot know what the extra data contains. We test a Conditional Weight Update Predictor (CWUP) that also receives a summary of a small labelled sample of the new data, at three information levels and four losses, against fine-tuning on the same sample. Gradient statistics of the sample are real information: they beat the same statistics shuffled across networks. With enough training networks they raise the predictor's gain above the weights-only version on MNIST and CIFAR-10. Against budget-matched fine-tuning the picture is narrower. On MNIST CWUP wins. On CIFAR-10 it leads only on continuations with 512--1024 labelled images, ties at 2048 and loses from 4096, because fine-tuning scales with the sample and CWUP barely does. A contrastive term between networks never helped. All numbers are accuracy gain over copying the small-data network, with 95\% bootstrap intervals over networks.
+\end{abstract}
+
+\section{Problem}
+
+Let $w_s$ be the weights of a one-hidden-layer MLP trained on $10{,}000$ images with seed $s$, and $w'_s$ the weights of a network trained on a larger set (60{,}000 on MNIST and Fashion-MNIST, 50{,}000 on CIFAR-10). A predictor $f$ maps $w_s$ to $\hat w_s$. We score it by test accuracy of $\hat w_s$ minus that of $w_s$, the \emph{gain over copying}. The ceiling is the gain of $w'_s$ itself, $\gamma$ ($+4.2$ points on MNIST, $+7.0$ on CIFAR-10). Two target regimes:
+\begin{itemize}
+  \item \textbf{Retrain:} $w'_s$ is an independent training run on the large set.
+  \item \textbf{Continuation:} $w'_s$ is $w_s$ trained on for $k$ more steps on the large set ($k=200$ on MNIST, $400$ on CIFAR-10).
+\end{itemize}
+From the weights alone, an independent retrain is barely predictable (a tuned predictor closes about 7\% of $\gamma$), because $w_s$ holds nothing about the extra data. The CWUP question is whether a small summary of that data changes this.
+
+\section{Method}
+
+\paragraph{Predictor.} A per-unit, permutation-equivariant network: each hidden unit's incoming and outgoing weights and bias are projected to a low-dimensional code, and a small network outputs that unit's update. CWUP adds features of the new data to each unit's input (per-unit features, and global features tiled over units). The output head starts at zero, so an untrained CWUP copies the source.
+
+\paragraph{Information levels.} All use the same labelled sample of 2048 images per network, drawn from images outside the network's own training set and outside the probe images.
+\begin{description}
+  \item[Z0] none (the weights-only control).
+  \item[Z1] general statistics: class distribution, input mean and spread, the source's hidden activations, mean logits, entropy, loss, accuracy.
+  \item[Z2] gradient statistics: per unit, the mean gradient over 8 minibatches projected onto the update basis, its norm, variance and agreement across minibatches; global per-layer gradient norms and variances.
+  \item[Z3] Z2 plus structured statistics: outgoing and bias gradients, alignment of the gradient with the unit's own weights, class-conditional gradient norms, top eigenvalue of the minibatch gradient covariance.
+\end{description}
+
+\paragraph{Losses.} Weight loss $L_w=\lVert \hat w - w'\rVert^2$; functional loss $L_f=\E_x \KL\!\big(p_{w'}(\cdot|x)\,\Vert\,p_{\hat w}(\cdot|x)\big)$ on probe images disjoint from every statistics sample; combined $L_w + \lambda_f L_f$ ($\lambda_f=10$ on MNIST, $3$ on CIFAR-10). A fourth variant adds an InfoNCE term on the \emph{change in outputs}, with other networks at the same size pair as negatives.
+
+\paragraph{Baselines and protocol.} Copying, mean shift (the average training update), and \textbf{fine-tuning the source on the same labelled sample}, so every method sees the same budget. Predictors are scored by 5-fold cross-validation over networks, so a network is always predicted by a predictor that never saw it. Intervals are bootstrap over networks, and differences between methods are paired per network.
+
+\section{Results}
+
+\subsection{Information levels, 40 training networks}
+
+\begin{table*}[t]
+\centering\small
+\caption{Combined loss, gain over copying in points [difference from Z0 in parentheses]. 50 networks, 40 per training fold.}
+\begin{tabular}{lcccc}
+\toprule
+ & MNIST retrain & MNIST cont. & CIFAR-10 retrain & CIFAR-10 cont. \\
+\midrule
+fine-tune, same sample & $+0.26$ & $+0.26$ & $+1.69$ & $+1.69$ \\
+Z0 (weights only) & $+0.37$ & $+0.50$ & $+0.29$ & $+0.64$ \\
+Z1 general & $-0.24$ ($-0.61$) & $+0.25$ ($-0.26$) & $-0.63$ ($-0.92$) & $-0.08$ ($-0.72$) \\
+Z2 gradient & $+0.08$ ($-0.29$) & $+0.56$ ($+0.06$) & $+0.68$ ($+0.38$) & $+1.18$ ($+0.54$) \\
+Z3 structured & $-0.06$ ($-0.42$) & $+0.53$ ($+0.03$) & $+0.52$ ($+0.23$) & $+1.04$ ($+0.40$) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+With 40 training networks, Z1 never helps, Z2 helps in three of four settings, and Z3 adds nothing over Z2. The combined loss is best at Z0 and Z2 in every setting; weight loss alone is worst in three of four. Z0 reproduces the earlier weights-only results, a sanity check. At this size CWUP beats fine-tuning in one setting of four (MNIST continuation, $+0.30$).
+
+\subsection{Controls}
+
+\paragraph{Shuffled statistics.} Each network receives another network's statistics (a cyclic shift). The \emph{information effect} is real minus shuffled. Z2 gains $+0.19$ [$+0.14,+0.24$] on MNIST continuation, $+1.03$ [$+0.82,+1.24$] on CIFAR-10 retrain and $+0.95$ [$+0.78,+1.13$] on CIFAR-10 continuation; Z3 is similar and also positive on MNIST retrain ($+0.36$). Z1 is indistinguishable from shuffled in three of four settings. Shuffled features always land \emph{below} Z0, so adding features costs something: the predictor overfits.
+
+\paragraph{More training networks.} With a 200-network MNIST zoo (160 per fold) the harm disappears: on retrain Z2 reaches $+0.53$ against $+0.08$ at 40 networks, and beats fine-tuning by $+0.31$ [$+0.26,+0.35$]; on continuation Z2 is $+0.64$ and beats fine-tuning by $+0.42$ [$+0.40,+0.43$]. Z1 becomes neutral. On CIFAR-10 with 200 networks Z2 reaches $+1.43$ (retrain) and $+1.58$ (continuation) against $+1.71$ for fine-tuning, losses of $0.28$ and $0.13$ points.
+
+\paragraph{Contrastive term.} The cosine form divides by the norm of the predicted change, whose gradient grows as that norm shrinks, and the change collapsed toward zero. A dot-product form with warm-up avoids the collapse. No variant (two forms, weights $0.1$ and $0.3$) improved accuracy in any of eight Z0/Z2 comparisons; the best is neutral and the worst costs over one point. Behavioural specificity rose, but without any accuracy gain.
+
+\subsection{Fair tuning}
+
+The first comparison favoured fine-tuning: its learning rate and steps were tuned, CWUP's code size, width, steps, learning rate, weight decay and $\lambda_f$ were not, and fine-tuning's settings were chosen on the networks it was scored on. We tuned both under one protocol: 40 validation networks and the first half of the test images select settings (30 random CWUP configurations, a grid for fine-tuning); the other 160 networks and the second half are scored.
+
+\begin{table}[h]
+\centering\small
+\caption{CIFAR-10, 200 networks, 2048 images, held-out tuning of both methods. Gain in points; Z2 minus fine-tuning in brackets.}
+\begin{tabular}{lcc}
+\toprule
+ & retrain & continuation \\
+\midrule
+fine-tune & $+1.62$ & $+1.62$ \\
+Z2 default & $+1.27$ ($-0.35$) & $+1.56$ ($-0.06$) \\
+Z2 tuned & $+1.26$ ($-0.37$) & $+1.72$ ($+0.09$ n.s.) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tuning did nothing for Z2 on retrain and moved continuation from a small loss to a tie. The missing tuning did not explain the retrain gap.
+
+\subsection{Labelled budget}
+
+\begin{table}[h]
+\centering\small
+\caption{Z2 tuned minus tuned fine-tuning, CIFAR-10, points (95\% CI). Fine-tuning gains $+0.82$, $+1.14$, $+1.62$, $+2.24$, $+2.78$ across the budgets.}
+\begin{tabular}{rcc}
+\toprule
+images & retrain & continuation \\
+\midrule
+512 & $+0.03$ [$-0.06,+0.13$] & $+0.72$ [$+0.63,+0.81$] \\
+1024 & $-0.07$ [$-0.16,+0.03$] & $+0.61$ [$+0.51,+0.70$] \\
+2048 & $-0.37$ [$-0.47,-0.27$] & $+0.09$ [$-0.01,+0.19$] \\
+4096 & $-0.80$ [$-0.88,-0.71$] & $-0.19$ [$-0.28,-0.10$] \\
+8192 & $-1.24$ [$-1.34,-1.14$] & $-0.57$ [$-0.66,-0.48$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Over a 16-fold increase in images fine-tuning gains $+0.82\to+2.78$ while CWUP gains $+0.85\to+1.53$ on retrain and $+1.54\to+2.21$ on continuation. Statistics of more images add little to a predictor that does not train on them. CWUP leads only on continuations with a small sample.
+
+\section{Conclusions}
+
+\begin{enumerate}
+  \item Gradient statistics of a labelled sample are real information: they beat shuffled statistics by $0.19$ to $1.20$ points in three of four settings.
+  \item The harm seen with 40 training networks was overfitting; with 160 every level is at or above the weights-only control.
+  \item Against fine-tuning on the same sample, CWUP wins on MNIST (200 networks), and on CIFAR-10 only for continuations with 512--1024 images. Beyond 2048 images fine-tuning wins.
+  \item A contrastive term between networks does not help accuracy.
+  \item General statistics carry almost no information; structured statistics add nothing over gradient statistics.
+\end{enumerate}
+
+\paragraph{Caveats.}
+\begin{itemize}
+  \item Absolute gains are small: CWUP closes about 13\% of the MNIST retrain gap and about 18\% of the CIFAR-10 one.
+  \item Fine-tuning's chosen settings sit at the edge of its grid (lowest learning rate at every budget, 170--190 of at most 200 steps at 4096 and 8192). A wider grid could only raise fine-tuning, so CWUP's large-budget losses are if anything understated.
+  \item The tuning search is 12--30 random configurations of six settings, with one search seed and one split. Feature scaling and the statistics' design were not tuned.
+  \item Two datasets (a third, Fashion-MNIST, only in transfer tests), one architecture, and compute was not measured, so no cost advantage is claimed.
+  \item The shuffle control tests information specific to a network's own sample; because networks differ in initialisation, another network's unit-level features also do not line up with this network's units.
+\end{itemize}
+
+\section*{Reproducing}
+\texttt{uv run python -m weight\_space.cwup\_experiment} (levels, losses, controls), \texttt{weight\_space.cwup\_tuning} (held-out tuning and the budget sweep). Experiments E21--E24 in \texttt{docs/EXPERIMENTS.md}, results in \texttt{results\_remote/cwup*}.
+
+\end{document}
