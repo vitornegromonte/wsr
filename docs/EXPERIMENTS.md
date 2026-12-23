@@ -34,6 +34,7 @@ a 2-GPU workstation (RTX PRO 6000), using **GPU 0 only** (`CUDA_VISIBLE_DEVICES=
 | E20 | NiNo-style periodic jumps | Does a learned jump save real Adam steps? | done (MNIST, CIFAR-10) | `results_remote/nino_style/` |
 | E21 | CWUP: predictor conditioned on a summary of the new data | Does information about the new data let the predictor learn the update? | done (4 settings) | `results_remote/cwup/` |
 | E22 | CWUP controls: shuffled statistics, 200 seeds, contrastive variants | Is the information real, and was the harm overfitting? | done | `results_remote/cwup_followup/` |
+| E23 | Held-out tuning of CWUP and fine-tuning (CIFAR-10) | Does fair tuning change the verdict against fine-tuning? | done | `results_remote/cwup_tuning/` |
 
 ## E1. Model zoo
 
@@ -864,7 +865,44 @@ predicted norm, scaled by the typical true change) and a linear warm-up over hal
 - The contrastive term was run at four settings with one temperature (0.1) and 40 training seeds per fold, so
   in-batch negatives number at most 39.
 
-## Summary after E14–E22
+## E23. Held-out tuning of CWUP and of fine-tuning (CIFAR-10, 200 seeds)
+
+- **Question:** E22 left CWUP 0.13–0.28 points behind fine-tuning on CIFAR-10, with CWUP untuned and
+  fine-tuning tuned on its own scored seeds. Does fair tuning change the verdict?
+- **Protocol** (`weight_space.cwup_tuning`; both methods get the same rules): 40 validation seeds and
+  160 report seeds; test images split in half (A for selection, B for reporting). CWUP: 30 random
+  configurations plus the default (code 8/16/32, hidden 32/64/128, steps 500/1000/2000, lr, weight decay,
+  λf), fitted on the report seeds and scored on the validation seeds on half A; the winner is scored by
+  5-fold cross-validation on the report seeds on half B. Fine-tuning: 4 learning rates and up to 200
+  steps, chosen on the validation seeds on half A, scored on the report seeds on half B. No reported
+  number depends on a seed or image used for selection. Combined loss, labelled sample of 2048 images.
+- **Result** (gain over copying in points [95% CI]; difference from tuned fine-tuning in brackets):
+
+  | | retrain (γ=+6.95) | continuation k=400 (γ=+3.13) |
+  |---|---|---|
+  | fine-tune, tuned on held-out | +1.62 [+1.49, +1.75] | +1.62 |
+  | Z0 default / tuned | +0.42 / +0.48 | +0.82 / +1.12 |
+  | Z2 default | +1.27 (−0.35 [−0.44, −0.26]) | +1.56 (−0.06 [−0.17, +0.04]) |
+  | Z2 tuned | +1.26 (**−0.37** [−0.47, −0.27]) | **+1.72** [+1.58, +1.85] (+0.09 [−0.01, +0.19]) |
+
+- **Reading:**
+  - **Retrain:** tuning does nothing for Z2 (+1.27 default, +1.26 tuned) and CWUP still loses to
+    fine-tuning by 0.37 points. The untuned CWUP was not the reason.
+  - **Continuation:** tuning raises Z2 by +0.16 and Z0 by +0.30, and CWUP and fine-tuning are tied
+    (+0.09, interval includes zero). So tuning removes the deficit here but does not give a win.
+  - **Fine-tuning's old advantage was small:** its tuned gain on held-out seeds (+1.62) is below the
+    earlier self-selected +1.71, by about the selection optimism one expects.
+  - The information effect survives tuning: Z2 beats Z0 by +0.78 (retrain) and +0.60 (continuation)
+    when both are tuned.
+- **Caveats:**
+  - Random search over 31 configurations of six settings, one search seed, one split. Tuned
+    differences of 0.1–0.3 points are within what a different split or search could change.
+  - The gains of the winning configurations on the validation seeds (+1.75, +2.04) exceed their
+    report gains (+1.26, +1.72): selection on 40 seeds is optimistic, which is why the report seeds are separate.
+  - Feature scaling, the statistics' own design and the contrastive term were not tuned.
+  - One labelled budget (2048 images) and one dataset pair.
+
+## Summary after E14–E23
 
 - Predicting the large-data weights from weights alone is limited by missing information:
   the source holds nothing about the extra data (E14), the history along the size axis
@@ -886,6 +924,8 @@ predicted norm, scaled by the typical true change) and a linear warm-up over hal
 - Given a summary of the new data (CWUP, E21), gradient statistics raise the gain in three of four settings
   (up to +0.54 points over the weights-only control), general statistics hurt in all four, and fine-tuning on
   the same labelled sample still wins on CIFAR-10. The contrastive term collapsed at its first setting.
+- E23: with held-out tuning on both sides, CWUP (Z2) still trails fine-tuning on CIFAR-10 retrain (−0.37
+  points) and ties it on continuation (+0.09, interval includes zero). Tuning did not rescue the retrain.
 - E22: the gradient statistics carry real information (real beats shuffled by 0.19 to 1.20 points), the harm
   at 40 seeds was overfitting (at 200 seeds every level is at or above the weights-only control), and with
   200 seeds CWUP beats budget-matched fine-tuning on MNIST (+0.31 retrain, +0.42 continuation). The

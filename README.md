@@ -92,7 +92,7 @@ For comparison, the independent retrain closes 7% of the gap. Why it works, and 
   2,048-image labelled sample are real information: they beat statistics shuffled across seeds by 0.19 to
   1.20 points. With 40 training seeds the extra features overfit and general statistics hurt; with 160 the
   harm disappears, and on MNIST CWUP beats fine-tuning on the same sample (+0.31 points on retrains, +0.42 on
-  continuations). On CIFAR-10 with 200 seeds, CWUP gets within 0.13 to 0.28 points of fine-tuning (+1.43 and +1.58 against +1.71) but still loses. A
+  continuations). On CIFAR-10 with 200 seeds, CWUP gets within 0.13 to 0.28 points of fine-tuning (+1.43 and +1.58 against +1.71) but still loses; with held-out tuning on both sides it still trails on retrains (−0.37) and ties on continuations (+0.09, n.s.). A
   contrastive term between seeds never improved accuracy.
 - **Used as NiNo uses it, it saves few steps.** Jumping along an Adam run every 100 steps (NiNo's
   protocol, run with our predictor, not NiNo's own model), the predictor saves 11–19% of the real
