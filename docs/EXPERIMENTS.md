@@ -813,6 +813,22 @@ At 200 seeds every level is at or above Z0, Z2 is best, and CWUP beats the budge
 +0.31 (retrain) and +0.42 (continuation) points. Z2 closes 13% of the retrain gap and 59% of the continuation
 gain (0.64 of 1.08). The logit-change gap on continuation rises from +0.047 (Z0) to +0.142 (Z2).
 
+**2b. 200 seeds on CIFAR-10** (200-seed zoo, sizes 10k and 50k; combined loss, λf=3; gain over copying
+[95% CI], paired difference from Z0, paired difference from fine-tuning on the same 2048 images):
+
+| | retrain (γ=+7.05) | continuation k=400 (γ=+3.26) |
+|---|---|---|
+| fine-tune, same sample | +1.71 [+1.61, +1.81] | +1.71 |
+| Z0 | +0.58 [+0.53, +0.63] | +0.89 [+0.84, +0.93] |
+| Z1 | +0.63 (+0.05) | +0.86 (−0.03) |
+| Z2 | **+1.43** [+1.36, +1.50] (+0.85); vs fine-tune −0.28 [−0.35, −0.21] | **+1.58** [+1.52, +1.64] (+0.69); vs fine-tune −0.13 [−0.21, −0.05] |
+| Z3 | +1.43 (+0.85); vs fine-tune −0.29 | +1.53 (+0.65); vs fine-tune −0.18 |
+
+With 160 training seeds per fold, Z2 rises from +0.68 to +1.43 (retrain) and from +1.18 to +1.58 (continuation),
+and the harm from Z1 disappears. The gap to fine-tuning shrinks from −1.01 to −0.28 and from −0.51 to −0.13
+points but stays significantly negative: **on CIFAR-10, CWUP still does not beat fine-tuning on the same
+labelled sample**, though it comes close. Whether more seeds (or tuning) would close the rest is untested.
+
 **3. Contrastive variants.** The collapse of E21 came from the cosine form dividing by the norm of the
 predicted change, whose gradient grows as that norm shrinks. New: a `dot` form (no division by the
 predicted norm, scaled by the typical true change) and a linear warm-up over half of training, with
@@ -839,8 +855,8 @@ predicted norm, scaled by the typical true change) and a linear warm-up over hal
 - The Saturn-style contrastive term does not help accuracy in any setting we tried.
 
 **Caveats.**
-- The 200-seed test covers MNIST only. CIFAR-10 has no 200-seed zoo and still loses to fine-tuning
-  (+1.69 against +1.18), so we do not know whether more seeds close that gap.
+- With 200 seeds CIFAR-10 still loses to fine-tuning (−0.28 retrain, −0.13 continuation points), so we do
+  not know whether more seeds or tuning close the rest of that gap.
 - No CWUP hyperparameters were tuned (code size, hidden width, steps, weight decay, feature scaling), and the
   fine-tuning baseline's settings were chosen on the seeds it is scored on, which favours it.
 - The shuffle control tests information about a seed's own network and sample; because seeds have different
