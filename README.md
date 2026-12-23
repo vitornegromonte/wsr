@@ -292,7 +292,7 @@ The Hypothesis tests recompile JAX for each new shape, so the full suite takes a
 
 ## Status
 
-Experiments E1–E24 are done and logged. Open: unit interaction (a pooled context per unit), a
+Experiments E1–E24 are done and logged. Open: unit interaction (a pooled context per unit, E25 in the comparison doc), a
 history-based predictor from one run's checkpoints, a prompted metric, more datasets and a
 CNN, a wider fine-tuning grid (its best settings sit at the grid's edge), and an event-
 forecasting test.
