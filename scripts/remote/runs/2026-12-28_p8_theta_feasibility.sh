@@ -11,5 +11,6 @@ run() { echo "$(date +%T) START $1"; shift; "$@"; echo "$(date +%T) END"; }
 [ -f $W/cifar10.npz ] || run "export cifar10" env WS_DATASET=cifar10 .venv/bin/python scripts/theta/export_for_theta.py --zoo results/zoo_cifar --k 400 --out $W/cifar10.npz
 [ -f $W/lape.safetensors ] || run "lape" env HF_HOME=$HOME/theta_dl/hf $TPY scripts/theta/lape_gen.py --theta $SNAP --cache $HOME/theta_dl/hf/hub --out $W/lape.safetensors
 for ds in mnist cifar10; do
+  [ -f results/theta/$ds/roundtrip_oracle.json ] && continue
   run "oracle $ds" $TPY scripts/theta/roundtrip_oracle.py --data $W/$ds.npz --lape $W/lape.safetensors --theta $SNAP --out results/theta/$ds
 done

@@ -1,0 +1,58 @@
+{
+  "dataset": "mnist",
+  "acc_source": 92.3005975484848,
+  "acc_roundtrip": 91.91239774227142,
+  "roundtrip_rel_weight_error": 0.25004228949546814,
+  "retrain": {
+    "gamma_points": 4.174200177192688,
+    "direct_oracle_gain": [
+      3.79639995098114,
+      3.655400034785271,
+      3.9286400616168975
+    ],
+    "residual_oracle_gain": [
+      3.853400230407715,
+      3.7217949658632277,
+      3.971610537171364
+    ],
+    "residual_oracle_fraction": 0.9231469663247623,
+    "residual_oracle_cosine": 0.9504923853084722,
+    "residual_oracle_norm_ratio_median": 1.0807143449783325,
+    "latent_mean_shift_gain": [
+      -1.4238002300262451,
+      -1.626799836754799,
+      -1.2301701843738557
+    ],
+    "weight_mean_shift_gain": [
+      -4.806399822235107,
+      -5.15841435790062,
+      -4.435594457387924
+    ]
+  },
+  "continuation": {
+    "gamma_points": 1.1016002893447876,
+    "direct_oracle_gain": [
+      0.7383995056152344,
+      0.6425891280174255,
+      0.8408088743686676
+    ],
+    "residual_oracle_gain": [
+      0.965399980545044,
+      0.8887897849082946,
+      1.0412145793437957
+    ],
+    "residual_oracle_fraction": 0.8763614079288657,
+    "residual_oracle_cosine": 0.8015419565236834,
+    "residual_oracle_norm_ratio_median": 1.2584339380264282,
+    "latent_mean_shift_gain": [
+      -0.11819982528686523,
+      -0.17360507547855378,
+      -0.06459463238716129
+    ],
+    "weight_mean_shift_gain": [
+      -0.2780003547668457,
+      -0.3392056167125702,
+      -0.21239565908908847
+    ]
+  }
+}

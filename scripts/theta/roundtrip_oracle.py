@@ -64,8 +64,11 @@ def main() -> None:
     y = torch.from_numpy(d["y_test"]).cuda()
     acc = lambda w: accuracy(w, x, y, d_in)  # noqa: E731
     acc_src = acc(src)
-    # The conversion must reproduce the accuracies computed in the JAX environment.
-    assert np.allclose(acc_src, d["test_acc_src"], atol=2e-4), "PyTorch conversion mismatch"
+    # The conversion must reproduce the accuracies computed in the JAX environment. JAX multiplies
+    # matrices in reduced precision on the GPU by default, which flips up to 4 of 10,000 images; a
+    # wrong conversion (a transposed kernel, say) would change thousands.
+    worst = np.abs(acc_src - d["test_acc_src"]).max()
+    assert worst < 1e-3, f"PyTorch conversion mismatch: accuracy differs by {worst:.4f}"
 
     raw = load_file(args.lape)
     lape = {k.split("/", 1)[1]: v for k, v in raw.items() if k.startswith(f"{d_in}/")}
