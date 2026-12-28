@@ -8,6 +8,9 @@ NumPy files. This writes, for one dataset:
     tgt_retrain           the independent retrains at the large size (K, P)
     tgt_cont              the sources continued for --k steps on the large set (K, P)
     test_acc_src          accuracies computed here, as a check of the PyTorch conversion
+    x_train, y_train, sample_idx, n_probe
+                          with --budget: the training pool and each seed's labelled sample of new
+                          images (same rule as CWUP), disjoint from the first n_probe images
 
 Usage (from the project directory, dataset via the launcher's variable):
     WS_DATASET=cifar10 uv run python scripts/theta/export_for_theta.py \
@@ -21,9 +24,10 @@ from pathlib import Path
 
 import numpy as np
 
-from weight_space.core.config import DATASET, HEADLINE
+from weight_space.core.config import DATASET, HEADLINE, POOL
 from weight_space.core.data import load_dataset
 from weight_space.core.evaluate import functional_accuracy, load_zoo
+from weight_space.predictors.new_data import sample_new_data
 from weight_space.training.finetune import continue_models
 
 
@@ -31,6 +35,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--zoo", type=Path, required=True)
     parser.add_argument("--k", type=int, required=True, help="continuation steps")
+    parser.add_argument("--budget", type=int, default=0, help="labelled images per seed")
+    parser.add_argument("--probe", type=int, default=2048)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
@@ -39,6 +45,16 @@ def main() -> None:
     tgt, _ = load_zoo(args.zoo, HEADLINE[1])
     seeds = np.arange(len(src))
     cont = continue_models(src, seeds, sp.x_train, sp.y_train, sp.x_test, sp.y_test, args.k)
+    extra = {}
+    if args.budget:
+        with np.load(args.zoo / f"size_{HEADLINE[0]}.npz") as f:
+            ids = f["seeds"]
+        extra = {
+            "x_train": sp.x_train.astype(np.float32),
+            "y_train": sp.y_train.astype(np.int64),
+            "sample_idx": sample_new_data(ids, HEADLINE[0], args.budget, args.probe, POOL),
+            "n_probe": args.probe,
+        }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     np.savez(
         args.out,
@@ -52,6 +68,7 @@ def main() -> None:
         test_acc_src=functional_accuracy(src, sp.x_test, sp.y_test),
         test_acc_retrain=functional_accuracy(tgt, sp.x_test, sp.y_test),
         test_acc_cont=functional_accuracy(cont, sp.x_test, sp.y_test),
+        **extra,
     )
     print(f"wrote {args.out}: {DATASET}, {len(src)} seeds, P={src.shape[1]}")
 
