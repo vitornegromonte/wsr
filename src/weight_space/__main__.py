@@ -40,6 +40,8 @@ COMMANDS: dict[str, tuple[str, str, str]] = {
     "nino_style": ("experiments.nino_style", "E20", "NiNo-style periodic jumps"),
     "cwup_levels": ("experiments.cwup_levels", "E21, E22", "CWUP levels, losses and controls"),
     "cwup_tuning": ("experiments.cwup_tuning", "E23, E24", "held-out tuning, budget sweep"),
+    "functional_floor": ("experiments.functional_floor", "", "accuracy of averaged targets"),
+    "cwup_transfer": ("experiments.cwup_transfer", "", "CWUP transfer, MNIST to Fashion"),
 }
 
 USAGE = """usage: ws list

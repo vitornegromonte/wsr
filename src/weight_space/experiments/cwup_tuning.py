@@ -61,6 +61,33 @@ def sample_configs(n: int, rng_seed: int = 0) -> list[dict]:
     return out
 
 
+def choose_finetune(start, seeds, bx, by, x, y, acc_ref, lrs, max_steps, allow_zero=False):
+    """Best (gain, lr, steps) of fine-tuning ``start`` on each seed's own sample, by mean accuracy
+    gain over ``acc_ref`` on ``(x, y)``. Steps go in multiples of 10 up to ``max_steps``; with
+    ``allow_zero`` the start itself (0 steps) is a candidate."""
+    best = None
+    for lr in lrs:
+        curves, _ = finetune_per_seed(
+            start, seeds, bx[seeds], by[seeds], x, y, blocks=max_steps // 10, every=10, lr=lr
+        )
+        for b in range(0 if allow_zero else 1, max_steps // 10 + 1):
+            g = float((curves[:, b] - acc_ref).mean())
+            if best is None or g > best[0]:
+                best = (g, lr, b * 10)
+    assert best is not None
+    return best
+
+
+def finetune_gain(start, seeds, bx, by, x, y, acc_ref, lr, steps):
+    """Per-seed accuracy gain over ``acc_ref`` after ``steps`` steps from ``start``."""
+    if steps == 0:
+        return functional_accuracy(start, x, y) - acc_ref
+    curves, _ = finetune_per_seed(
+        start, seeds, bx[seeds], by[seeds], x, y, blocks=steps // 10, every=10, lr=lr
+    )
+    return curves[:, -1] - acc_ref
+
+
 def fit_predict(src, tgt, stats, train, test, level, probe, cfg, seed=0):
     reg = fit_cwup(
         src,
@@ -92,6 +119,15 @@ def main() -> None:
     parser.add_argument("--trials", type=int, default=30, help="random configs per level")
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--levels", nargs="+", default=["Z0", "Z2"])
+    parser.add_argument(
+        "--ft-lrs", type=float, nargs="+", default=list(FT_LRS), help="fine-tuning grid"
+    )
+    parser.add_argument("--ft-max-steps", type=int, default=200, help="fine-tuning grid")
+    parser.add_argument(
+        "--hybrid",
+        action="store_true",
+        help="also fine-tune from the tuned CWUP prediction (settings chosen on validation)",
+    )
     parser.add_argument("--out", type=Path, default=Path("results/cwup_tuning"))
     parser.add_argument("--tag", default="tuning")
     args = parser.parse_args()
@@ -119,34 +155,32 @@ def main() -> None:
     gains_b: dict[str, np.ndarray] = {}
 
     # --- fine-tuning: choose (lr, steps) on the validation seeds and half A.
-    best = None
-    for lr in FT_LRS:
-        curves, _ = finetune_per_seed(
-            src[val], val, bx[val], by[val], xa, ya, blocks=20, every=10, lr=lr
-        )
-        for b in range(1, 21):
-            g = float((curves[:, b] - curves[:, 0]).mean())
-            if best is None or g > best[0]:
-                best = (g, lr, b * 10)
-    assert best is not None
+    best = choose_finetune(
+        src[val], val, bx, by, xa, ya, acc_src_a[val], args.ft_lrs, args.ft_max_steps
+    )
     _, ft_lr, ft_steps = best
     print(
         f"fine-tune chosen: lr={ft_lr} steps={ft_steps} (val gain {best[0] * 100:+.2f})", flush=True
     )
-    curves, _ = finetune_per_seed(
-        src[rep], rep, bx[rep], by[rep], xb, yb, blocks=ft_steps // 10, every=10, lr=ft_lr
+    gains_b["finetune (tuned on held-out)"] = finetune_gain(
+        src[rep], rep, bx, by, xb, yb, acc_src_b[rep], ft_lr, ft_steps
     )
-    # curves were computed for the report seeds only, indexed by position in ``rep``
-    gains_b["finetune (tuned on held-out)"] = curves[:, -1] - curves[:, 0]
-    result["finetune"] = {"lr": ft_lr, "steps": ft_steps, "val_gain_points": best[0] * 100}
+    result["finetune"] = {
+        "lr": ft_lr,
+        "steps": ft_steps,
+        "val_gain_points": best[0] * 100,
+        "grid": {"lrs": args.ft_lrs, "max_steps": args.ft_max_steps},
+    }
 
     # --- CWUP: random search per level, selection on validation seeds and half A.
     configs = sample_configs(args.trials)
     for level in args.levels:
-        scored = []
+        scored, best_val_pred = [], None
         for i, cfg in enumerate(configs):
             pred = fit_predict(src, tgt, stats, rep, val, level, probe, cfg)
             g = float((functional_accuracy(pred, xa, ya) - acc_src_a[val]).mean())
+            if not scored or g > max(scored):
+                best_val_pred = pred
             scored.append(g)
             print(f"{level} cfg {i} {cfg} val gain {g * 100:+.2f}", flush=True)
         best_i = int(np.argmax(scored))
@@ -172,6 +206,30 @@ def main() -> None:
                 pred[held] = p
             gains_b[name] = functional_accuracy(pred, xb, yb) - acc_src_b[rep]
             print(f"{name}: {gains_b[name].mean() * 100:+.2f}", flush=True)
+            if args.hybrid and name == f"{level} tuned":
+                # Fine-tune from the prediction; settings chosen on the validation seeds' own
+                # predictions (fitted on the report seeds) and half A. 0 steps is allowed.
+                h = choose_finetune(
+                    best_val_pred,
+                    val,
+                    bx,
+                    by,
+                    xa,
+                    ya,
+                    acc_src_a[val],
+                    args.ft_lrs,
+                    args.ft_max_steps,
+                    allow_zero=True,
+                )
+                hname = f"{level} tuned + fine-tune"
+                gains_b[hname] = finetune_gain(
+                    pred, rep, bx, by, xb, yb, acc_src_b[rep], h[1], h[2]
+                )
+                result[level]["hybrid"] = {"lr": h[1], "steps": h[2], "val_gain_points": h[0] * 100}
+                print(
+                    f"{hname}: lr={h[1]} steps={h[2]} {gains_b[hname].mean() * 100:+.2f}",
+                    flush=True,
+                )
 
     gamma = float((functional_accuracy(tgt[rep], xb, yb) - acc_src_b[rep]).mean())
     ref = gains_b["finetune (tuned on held-out)"]
