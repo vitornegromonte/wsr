@@ -162,7 +162,7 @@ class NewDataStats:
         raise ValueError(f"unknown level {level!r}")
 
 
-GRAD_CHUNK = 20  # seeds per gradient call
+GRAD_CHUNK = 20  # seeds per device call in compute_stats
 
 
 def compute_stats(flats: np.ndarray, x: np.ndarray, y: np.ndarray) -> NewDataStats:
@@ -173,10 +173,15 @@ def compute_stats(flats: np.ndarray, x: np.ndarray, y: np.ndarray) -> NewDataSta
     k, b = y.shape
     if b % N_MINIBATCHES:
         raise ValueError(f"budget {b} must be divisible by {N_MINIBATCHES}")
-    ws, xs, ys = jnp.asarray(flats), jnp.asarray(x), jnp.asarray(y)
+    # The sample stays in host memory and goes to the device a few seeds at a time: for 200 seeds of
+    # 8192 CIFAR-10 images it alone takes 18.75 GiB.
+    ws, xs, ys = np.asarray(flats), np.asarray(x), np.asarray(y)
 
     # Hidden activations and logits.
-    h, logits = (np.asarray(a) for a in _forward_batch(ws, xs, ys))
+    chunks = [slice(i, i + GRAD_CHUNK) for i in range(0, k, GRAD_CHUNK)]
+    forward = [_forward_batch(ws[c], xs[c], ys[c]) for c in chunks]
+    h = np.concatenate([np.asarray(f[0]) for f in forward])
+    logits = np.concatenate([np.asarray(f[1]) for f in forward])
     onehot = np.eye(NUM_CLASSES)[y]  # (K, B, C)
     n_c = onehot.sum(axis=1)  # (K, C)
     act_class = np.einsum("kbh,kbc->khc", h, onehot) / np.maximum(n_c[:, None, :], 1.0)

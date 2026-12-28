@@ -237,5 +237,14 @@ def test_statistics_do_not_depend_on_the_gradient_chunk_size(world, monkeypatch)
         nd, "GRAD_CHUNK", 3
     )  # K=4 is not a multiple of 3, so the last chunk is short
     chunked = nd.compute_stats(src, x, y)
-    for name in ("grad_mean", "grad_scalars", "glob2", "struct", "act_class"):
+    for name in (
+        "act_mean",
+        "act_std",
+        "act_class",
+        "glob1",
+        "grad_mean",
+        "grad_scalars",
+        "glob2",
+        "struct",
+    ):
         np.testing.assert_allclose(getattr(chunked, name), getattr(st, name), rtol=1e-4, atol=1e-6)
