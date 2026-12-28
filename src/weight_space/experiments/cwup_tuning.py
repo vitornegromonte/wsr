@@ -257,6 +257,9 @@ def main() -> None:
             "vs_high": d.high * 100,
         }
     result["report"] = rows
+    # Per-seed gains (fractions) in the order of ``report_seed_ids``, for paired comparisons.
+    result["report_seed_ids"] = rep.tolist()
+    result["per_seed_gains"] = {k: v.tolist() for k, v in gains_b.items()}
     result["gamma_points"] = gamma * 100
     lines = [
         f"## Held-out tuning, regime {args.regime}",
