@@ -54,4 +54,7 @@ scripts/remote/fetch.sh results/cwup cwup        # .md and .json into results/re
   is unreachable, so a loop such as `until scripts/remote/status.sh a b; do sleep 90; done` waits
   without mistaking a dropped connection for a finished run.
 - `launch.sh` sets `XLA_PYTHON_CLIENT_PREALLOCATE=false`, so two runs can share a GPU.
-- The remote machine needs the environment once: `uv sync` in `WS_REMOTE_DIR`.
+- The remote machine needs the environment once, and again whenever `uv.lock` changes:
+  `uv sync --extra gpu` in `WS_REMOTE_DIR` (never a plain `uv sync`, which removes the CUDA
+  packages; see [getting started](getting-started.md#install)).
+- `sync.sh` copies `pyproject.toml` and `uv.lock` but does not install anything.

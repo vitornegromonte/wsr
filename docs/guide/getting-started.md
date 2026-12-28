@@ -13,9 +13,19 @@ uv run python -c "import jax; print(jax.devices())"   # confirm the device
 uv run ws list                                         # the experiments and their E-numbers
 ```
 
-**GPU.** Install the CUDA build of JAX with `uv add "jax[cuda12]"`. When several JAX processes
-share one GPU, set `XLA_PYTHON_CLIENT_PREALLOCATE=false`; otherwise the first process reserves
-most of the memory and the others fail to start.
+**GPU.** On a machine with an NVIDIA GPU, install the CUDA 12 build of JAX through the `gpu`
+extra, which pins the CUDA libraries in `uv.lock`:
+
+```bash
+uv sync --extra gpu
+uv run --extra gpu python -c "import jax; print(jax.devices())"   # should list CudaDevice(...)
+```
+
+Pass `--extra gpu` to later `uv sync` calls as well: a plain `uv sync` makes the environment
+match the lock without the extra and uninstalls the CUDA packages. (`uv run` only adds what is
+missing, so it does not remove them.) When several JAX processes share one GPU, set
+`XLA_PYTHON_CLIENT_PREALLOCATE=false`; otherwise the first process reserves most of the memory
+and the others fail to start.
 
 ## Choose a dataset
 

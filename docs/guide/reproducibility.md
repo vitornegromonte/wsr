@@ -1,6 +1,8 @@
 # Reproducibility
 
-- **Versions** are pinned in `uv.lock` (jax 0.12.1, flax 0.12.12, optax 0.2.9, Python 3.12).
+- **Versions** are pinned in `uv.lock` (jax 0.12.1, flax 0.12.12, optax 0.2.9, Python 3.12). The
+  GPU runs used the `gpu` extra: jax-cuda12-plugin 0.12.1 with the CUDA 12.9 libraries pinned in
+  the lock, on NVIDIA driver 595.
 - **Seeds**: zoo seeds are `0..49` (`0..199` for the 200-seed zoos, `1000..1049` for
   Fashion-MNIST); random-init seeds start at `10_000_000`; bootstrap and sampling use fixed
   generator seeds.

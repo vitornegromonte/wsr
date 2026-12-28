@@ -16,6 +16,10 @@ dependencies = [
     "scipy>=1.18.1",
 ]
 
+[project.optional-dependencies]
+# CUDA 12 build of JAX for NVIDIA GPUs: `uv sync --extra gpu`. Without it JAX runs on CPU.
+gpu = ["jax[cuda12]>=0.12.1"]
+
 [project.scripts]
 ws = "weight_space.__main__:main"
 
