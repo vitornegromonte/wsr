@@ -301,7 +301,7 @@ Over a $16$-fold increase in images fine-tuning gains $+0.82\to+2.78$, while CWU
 \end{itemize}
 
 \section*{Reproducing}
-\texttt{uv run python -m weight\_space.cwup\_experiment} runs the levels, losses and controls; \texttt{weight\_space.cwup\_tuning} runs held-out tuning and the budget sweep. Experiments E21--E24 are logged in \texttt{docs/EXPERIMENTS.md}; results are under \texttt{results\_remote/cwup*}.
+\texttt{uv run python -m weight\_space.experiments.cwup\_levels} runs the levels, losses and controls; \texttt{weight\_space.experiments.cwup\_tuning} runs held-out tuning and the budget sweep. Experiments E21--E24 are logged in \texttt{docs/EXPERIMENTS.md}; results are under \texttt{results\_remote/cwup*}.
 
 \bibliographystyle{plain}
 \bibliography{references}

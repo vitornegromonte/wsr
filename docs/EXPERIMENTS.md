@@ -190,7 +190,7 @@ steps, and 100 resamples at 10k → 60k.
   10k–50k (dense grid 5k–50k) and the headline pair is **10k → 50k**. Inputs are
   3072-dimensional, standardised per channel with training statistics. The MLP is
   3072 → 64 → 10 (197,322 parameters). All other settings match MNIST.
-- **CIFAR-10 preparation:** `weight_space.prepare_cifar10` verifies the archive's
+- **CIFAR-10 preparation:** `weight_space.core.prepare_cifar10` verifies the archive's
   published MD5, reads only the expected files in memory, and parses them with a
   restricted unpickler. A bug found on the way: computing the standardisation
   statistics in float32 over 51M values per channel gave a wrong mean. They are now
@@ -413,7 +413,7 @@ labelled images) and `mean_shift` (source plus the mean residual of the training
 
 - **Question:** does giving the predictor a model's history (smaller-size models of the
   same seed) help forecast a larger model?
-- **Setup:** `weight_space.trajectory`. The input of each hidden unit is the latest model's
+- **Setup:** `weight_space.predictors.trajectory`. The input of each hidden unit is the latest model's
   unit code plus the codes of its successive changes. Same network, loss and training loop
   as the per-unit regressor, so a history of length one is the ordinary regressor and
   isolates the value of the history. Scored against copying the *latest* model, paired
@@ -442,7 +442,7 @@ labelled images) and `mean_shift` (source plus the mean residual of the training
 - **Question:** does a predictor use information about *this* seed? A generic predictor
   gives every seed nearly the same change; a seed-specific one is closer to its own
   seed's true change than to another's.
-- **Setup:** `weight_space.specificity_experiment`. 5-fold cross-validation over the 50
+- **Setup:** `weight_space.experiments.specificity`. 5-fold cross-validation over the 50
   seeds, so each seed is predicted by a regressor that never saw it. Comparisons are only
   between held-out seeds of the same fold. Tuned functional regressor (MNIST λ=10, CIFAR-10
   λ=3; 2048 probes, code 16, 1000 steps), the weight-only regressor (MNIST code 16, 3000
@@ -506,7 +506,7 @@ labelled images) and `mean_shift` (source plus the mean residual of the training
 - **Question:** the positive results in the literature (NiNo, G.pt) predict a later point of
   the *same run*, not an independent retrain at a larger size as we do. Is the target
   definition part of the gap? This changes only the target.
-- **Setup:** `weight_space.continuation_experiment`, MNIST, run locally on CPU. Target = the
+- **Setup:** `weight_space.experiments.continuation`, MNIST, run locally on CPU. Target = the
   10k source *continued* for k steps on the full labelled pool (Adam, fresh optimiser, lr
   1e-3, batch 128), k ∈ {25, 50, 100, 200, 400, 800}. Two continuations differ only in batch
   order (A is the target, B a rerun). 5-fold cross-validation over the 50 seeds. Predictors:
@@ -561,8 +561,8 @@ labelled images) and `mean_shift` (source plus the mean residual of the training
   now: a continuation step is mostly a function of the current weights, namely the population
   gradient, which a regressor can learn across seeds *for a fixed task*. Three consequences
   were tested.
-- **Setup:** `weight_space.continuation_tests` (MNIST on GPU 0 with λ=10; CIFAR-10 on GPU 1 with
-  λ=3) and `weight_space.transfer_test`. Horizons k = 100 and 400 for the first, 100, 200 and
+- **Setup:** `weight_space.experiments.gradient_field` (MNIST on GPU 0 with λ=10; CIFAR-10 on GPU 1 with
+  λ=3) and `weight_space.experiments.transfer`. Horizons k = 100 and 400 for the first, 100, 200 and
   400 for the transfer. 5-fold cross-validation over 50 seeds, same regressor settings as
   E18 (2048 probes, code 16, 1000 steps), target = the source continued for k steps. The
   gradient is an analysis quantity only; no predictor uses it. Fashion-MNIST: a new 10k zoo with
@@ -637,7 +637,7 @@ at k=100 every predictor loses to copying (mean shift −0.32, weight only −0.
   learned nowcaster jump the parameters ahead every few steps. Does the same protocol, run with
   *our* predictors, save real steps? **This is NiNo's protocol and not NiNo's model**: we did not
   run their released code or weights.
-- **Setup:** `weight_space.nino_style_experiment`, `weight_space.trajectory_training`. Start from
+- **Setup:** `weight_space.experiments.nino_style`, `weight_space.training.trajectory_training`. Start from
   each seed's 10k source; Adam (lr 1e-3, batch 128, fresh state) on the full pool. Every
   `period` = 100 real steps a jump moves the weights k ∈ {100, 200} virtual steps ahead at no cost.
   The optimiser state is kept across segments and jumps. Goal: within 0.5 points of the accuracy of
@@ -702,7 +702,7 @@ at k=100 every predictor loses to copying (mean shift −0.32, weight only −0.
 - **Question:** the weights-only predictor cannot know what the extra data will do (Proposition 1).
   If it also receives a summary of a small sample of that data, can it learn the direction and size
   of the update? The seven internal experiments of the CWUP proposal, in order.
-- **Setup:** `weight_space.cwup`, `new_data`, `cwup_experiment`. The Conditional Weight Update
+- **Setup:** `weight_space.predictors.cwup`, `new_data`, `cwup_experiment`. The Conditional Weight Update
   Predictor is the per-unit, permutation-equivariant predictor of E7/E11 with one addition: each
   unit's input also carries features of the new data (per-unit features, and global ones tiled over
   the units). The head starts at zero, so an untrained CWUP copies the source. Information levels:
@@ -870,7 +870,7 @@ predicted norm, scaled by the typical true change) and a linear warm-up over hal
 
 - **Question:** E22 left CWUP 0.13–0.28 points behind fine-tuning on CIFAR-10, with CWUP untuned and
   fine-tuning tuned on its own scored seeds. Does fair tuning change the verdict?
-- **Protocol** (`weight_space.cwup_tuning`; both methods get the same rules): 40 validation seeds and
+- **Protocol** (`weight_space.experiments.cwup_tuning`; both methods get the same rules): 40 validation seeds and
   160 report seeds; test images split in half (A for selection, B for reporting). CWUP: 30 random
   configurations plus the default (code 8/16/32, hidden 32/64/128, steps 500/1000/2000, lr, weight decay,
   λf), fitted on the report seeds and scored on the validation seeds on half A; the winner is scored by

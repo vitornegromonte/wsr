@@ -1,6 +1,6 @@
 import numpy as np
 
-from weight_space.regressor import PCA, fit_regressor
+from weight_space.predictors.regressor import PCA, fit_regressor
 
 
 def test_pca_round_trip_is_exact_for_low_rank_data() -> None:

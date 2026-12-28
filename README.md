@@ -120,25 +120,25 @@ uv sync
 uv run python -c "import jax; print(jax.devices())"   # confirm the device
 
 # 1. Train the model zoo (50 seeds x 5 sizes). About 12 min on an 8-core CPU, 20 s on a GPU.
-uv run python -m weight_space.train_zoo --seeds 50 --epochs 5 --out results/zoo
+uv run python -m weight_space.training.train_zoo --seeds 50 --epochs 5 --out results/zoo
 
 # 2. Every source -> target pair, with floors and intervals. About 2 h on CPU, 10 min on a GPU.
 #    Resumable: finished pairs are kept in results/parts/.
-uv run python -m weight_space.run_experiment
+uv run python -m weight_space.experiments.main_pair
 ```
 
 **Fashion-MNIST.** `WS_DATASET=fmnist` selects it (same shapes as MNIST). It downloads on first
 use, parsing only the plain IDX format with strict header checks. For the transfer test, train its
 zoo with different seeds so initialisations are unrelated to MNIST's:
-`WS_DATASET=fmnist uv run python -m weight_space.train_zoo --sizes 10000 --seeds 50 --seed-offset 1000 --out results/zoo_fmnist`.
+`WS_DATASET=fmnist uv run python -m weight_space.training.train_zoo --sizes 10000 --seeds 50 --seed-offset 1000 --out results/zoo_fmnist`.
 
 **CIFAR-10.** Set `WS_DATASET=cifar10` for every command (sizes become 10k to 50k, the
 headline pair 10k → 50k). Prepare the data once; the script verifies the archive's published
 MD5 and parses it with a restricted unpickler:
 
 ```bash
-uv run python -I -m weight_space.prepare_cifar10 --download-dir /path/to/new/empty/dir
-WS_DATASET=cifar10 uv run python -m weight_space.train_zoo --out results/zoo_cifar
+uv run python -I -m weight_space.core.prepare_cifar10 --download-dir /path/to/new/empty/dir
+WS_DATASET=cifar10 uv run python -m weight_space.training.train_zoo --out results/zoo_cifar
 ```
 
 **GPU.** Install the CUDA build of JAX with `uv add "jax[cuda12]"`. When several JAX
@@ -148,24 +148,24 @@ reserves most of the memory and the others fail to start.
 **Experiment entry points** (each accepts `--zoo` and `--out`; see `docs/EXPERIMENTS.md`):
 
 ```bash
-uv run python -m weight_space.shrinkage                    # E3  residual shrinkage
-uv run python -m weight_space.unit_experiment              # E6  per-unit regressor
-uv run python -m weight_space.variants_experiment --arm functional   # E7  base | functional | size | combined
-uv run python -m weight_space.learning_curve               # E8  seed learning curve (200-seed zoo)
-uv run python -m weight_space.controls_experiment          # E9  fine-tune baselines
-uv run python -m weight_space.sweep_experiment             # E11 sweep, clean seed splits
-uv run python -m weight_space.tuned_baseline_experiment    # E11 tuned fine-tune baseline
-uv run python -m weight_space.h6_experiment                # E12/E15 warm start
-uv run python -m weight_space.diagnostics_experiment --mode interp   # E14 interp | noise | databudget
-uv run python -m weight_space.trajectory_experiment --history 10000 20000 30000   # E16
-uv run python -m weight_space.specificity_experiment       # E17 seed-specificity
-uv run python -m weight_space.continuation_experiment      # E18 continuation targets
-uv run python -m weight_space.continuation_tests           # E19 gradient alignment, ablations
-uv run python -m weight_space.transfer_test                # E19 MNIST -> Fashion-MNIST (needs both zoos)
-uv run python -m weight_space.nino_style_experiment        # E20 NiNo-style periodic jumps
-uv run python -m weight_space.cwup_experiment --regime retrain   # E21 CWUP (also --regime continuation --k 200)
-uv run python -m weight_space.run_experiment --align       # E5  aligned
-uv run python -m weight_space.train_zoo --independent-init --out results/zoo_indep   # E4
+uv run python -m weight_space.experiments.shrinkage                    # E3  residual shrinkage
+uv run python -m weight_space.experiments.unit              # E6  per-unit regressor
+uv run python -m weight_space.experiments.variant_arms --arm functional   # E7  base | functional | size | combined
+uv run python -m weight_space.experiments.learning_curve               # E8  seed learning curve (200-seed zoo)
+uv run python -m weight_space.experiments.controls          # E9  fine-tune baselines
+uv run python -m weight_space.experiments.sweep             # E11 sweep, clean seed splits
+uv run python -m weight_space.experiments.tuned_baseline    # E11 tuned fine-tune baseline
+uv run python -m weight_space.experiments.warm_start                # E12/E15 warm start
+uv run python -m weight_space.experiments.diagnostics --mode interp   # E14 interp | noise | databudget
+uv run python -m weight_space.experiments.size_history --history 10000 20000 30000   # E16
+uv run python -m weight_space.experiments.specificity       # E17 seed-specificity
+uv run python -m weight_space.experiments.continuation      # E18 continuation targets
+uv run python -m weight_space.experiments.gradient_field           # E19 gradient alignment, ablations
+uv run python -m weight_space.experiments.transfer                # E19 MNIST -> Fashion-MNIST (needs both zoos)
+uv run python -m weight_space.experiments.nino_style        # E20 NiNo-style periodic jumps
+uv run python -m weight_space.experiments.cwup_levels --regime retrain   # E21 CWUP (also --regime continuation --k 200)
+uv run python -m weight_space.experiments.main_pair --align       # E5  aligned
+uv run python -m weight_space.training.train_zoo --independent-init --out results/zoo_indep   # E4
 ```
 
 ## Method

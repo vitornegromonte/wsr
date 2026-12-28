@@ -6,13 +6,13 @@ import numpy as np
 import optax
 import pytest
 
-from weight_space.config import INPUT_DIM
-from weight_space.continuation_tests import cos_rows
-from weight_space.data import parse_idx
-from weight_space.finetune import continue_models, negative_gradient
-from weight_space.models import DEFAULT_HIDDEN, apply, init_params
-from weight_space.variants import fit_variant
-from weight_space.weights import flatten
+from weight_space.core.config import INPUT_DIM
+from weight_space.core.data import parse_idx
+from weight_space.core.models import DEFAULT_HIDDEN, apply, init_params
+from weight_space.core.weights import flatten
+from weight_space.experiments.gradient_field import cos_rows
+from weight_space.predictors.variants import fit_variant
+from weight_space.training.finetune import continue_models, negative_gradient
 
 
 def _idx_images(n: int, rows: int = 28, cols: int = 28) -> bytes:

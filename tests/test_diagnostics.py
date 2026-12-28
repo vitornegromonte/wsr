@@ -1,10 +1,10 @@
 import jax
 import numpy as np
 
-from weight_space.data import MnistSplits
-from weight_space.diagnostics_experiment import ALPHAS, run_interp, run_noise
-from weight_space.models import DEFAULT_HIDDEN, init_params
-from weight_space.weights import flatten
+from weight_space.core.data import MnistSplits
+from weight_space.core.models import DEFAULT_HIDDEN, init_params
+from weight_space.core.weights import flatten
+from weight_space.experiments.diagnostics import ALPHAS, run_interp, run_noise
 
 
 def _splits(n=64):
@@ -29,7 +29,7 @@ def _models(seed, k=3):
 def test_interpolation_endpoints_match_the_models_themselves() -> None:
     src, tgt = _models(1), _models(2)
     result, _ = run_interp(src, tgt, _splits())
-    from weight_space.evaluate import functional_accuracy
+    from weight_space.core.evaluate import functional_accuracy
 
     splits = _splits()
     np.testing.assert_allclose(

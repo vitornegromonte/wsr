@@ -1,9 +1,9 @@
 import jax
 import numpy as np
 
-from weight_space.models import DEFAULT_HIDDEN, init_params
-from weight_space.variants import fit_variant
-from weight_space.weights import flatten
+from weight_space.core.models import DEFAULT_HIDDEN, init_params
+from weight_space.core.weights import flatten
+from weight_space.predictors.variants import fit_variant
 
 
 def _zoo(sizes=(10_000, 60_000), seeds=4, seed=0):

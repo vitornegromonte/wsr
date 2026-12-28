@@ -1,10 +1,10 @@
 import jax
 import numpy as np
 
-from weight_space.data import MnistSplits
-from weight_space.models import init_params
-from weight_space.train_zoo import train_size
-from weight_space.weights import flat_dim
+from weight_space.core.data import MnistSplits
+from weight_space.core.models import init_params
+from weight_space.core.weights import flat_dim
+from weight_space.training.train_zoo import train_size
 
 
 def _fake_splits(seed: int = 0) -> MnistSplits:
@@ -33,8 +33,8 @@ def test_zoo_is_deterministic_per_seed() -> None:
 
 
 def test_independent_init_offsets_are_distinct_and_clear_of_seeds() -> None:
-    from weight_space.data import SIZES
-    from weight_space.train_zoo import _size_offset
+    from weight_space.core.data import SIZES
+    from weight_space.training.train_zoo import _size_offset
 
     offsets = [_size_offset(n) for n in SIZES]
     assert len(set(offsets)) == len(SIZES)

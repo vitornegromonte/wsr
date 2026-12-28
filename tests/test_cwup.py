@@ -3,15 +3,20 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from weight_space.align import permute_hidden
-from weight_space.config import INPUT_DIM, POOL
-from weight_space.cwup import fit_cwup
-from weight_space.data import nested_indices
-from weight_space.finetune import accuracy_curves, finetune_per_seed, negative_gradient, one_hot
-from weight_space.models import DEFAULT_HIDDEN, init_params
-from weight_space.new_data import N_MINIBATCHES, compute_stats, sample_new_data
-from weight_space.unit_regressor import HIDDEN, UNIT_DIM, unit_features
-from weight_space.weights import flatten
+from weight_space.core.align import permute_hidden
+from weight_space.core.config import INPUT_DIM, POOL
+from weight_space.core.data import nested_indices
+from weight_space.core.models import DEFAULT_HIDDEN, init_params
+from weight_space.core.weights import flatten
+from weight_space.predictors.cwup import fit_cwup
+from weight_space.predictors.new_data import N_MINIBATCHES, compute_stats, sample_new_data
+from weight_space.predictors.unit_regressor import HIDDEN, UNIT_DIM, unit_features
+from weight_space.training.finetune import (
+    accuracy_curves,
+    finetune_per_seed,
+    negative_gradient,
+    one_hot,
+)
 
 K, B, CODE = 4, 64, 8
 
@@ -192,7 +197,7 @@ def test_permuted_statistics_give_each_seed_another_seeds_values(world) -> None:
 
 
 def test_warmup_ramps_linearly_then_holds() -> None:
-    from weight_space.cwup import warmup_scale
+    from weight_space.predictors.cwup import warmup_scale
 
     assert warmup_scale(0, 100, 0.0) == 1.0  # no warm-up
     ramp = [float(warmup_scale(t, 100, 0.5)) for t in (0, 24, 49, 50, 99)]
@@ -225,7 +230,7 @@ def test_contrastive_variants_train_stably_and_move_the_prediction(world, mode, 
 
 
 def test_statistics_do_not_depend_on_the_gradient_chunk_size(world, monkeypatch) -> None:
-    import weight_space.new_data as nd
+    import weight_space.predictors.new_data as nd
 
     src, _, st, x, y = world
     monkeypatch.setattr(

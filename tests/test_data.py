@@ -3,7 +3,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from weight_space.data import DENSE_SIZES, SIZES, nested_indices, subset_indices
+from weight_space.core.data import DENSE_SIZES, SIZES, nested_indices, subset_indices
 
 seeds = st.integers(min_value=0, max_value=2**31 - 1)
 
@@ -52,7 +52,7 @@ def test_dense_grid_is_nested() -> None:
 
 def test_cifar_standardisation_is_accurate(tmp_path, monkeypatch) -> None:
     # Regression test: float32 accumulation over millions of values gave a wrong mean.
-    from weight_space.data import load_cifar10
+    from weight_space.core.data import load_cifar10
 
     rng = np.random.default_rng(0)
     x = rng.integers(0, 256, size=(2000, 32, 32, 3), dtype=np.uint8)

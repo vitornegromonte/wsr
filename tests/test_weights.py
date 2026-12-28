@@ -4,8 +4,8 @@ import numpy as np
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from weight_space.models import apply, count_params, init_params
-from weight_space.weights import batched_flatten, flat_apply, flat_dim, flatten, unflatten
+from weight_space.core.models import apply, count_params, init_params
+from weight_space.core.weights import batched_flatten, flat_apply, flat_dim, flatten, unflatten
 
 hidden_configs = st.lists(st.integers(min_value=1, max_value=48), min_size=1, max_size=2)
 seeds = st.integers(min_value=0, max_value=2**16)

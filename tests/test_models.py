@@ -3,7 +3,7 @@ import jax.numpy as jnp
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from weight_space.models import INPUT_DIM, NUM_CLASSES, apply, count_params, init_params
+from weight_space.core.models import INPUT_DIM, NUM_CLASSES, apply, count_params, init_params
 
 
 def test_default_param_count() -> None:

@@ -1,6 +1,6 @@
 import numpy as np
 
-from weight_space.specificity_experiment import kl_matrix, own_other, residual_cosines
+from weight_space.experiments.specificity import kl_matrix, own_other, residual_cosines
 
 
 def test_own_other_splits_diagonal_from_row_means() -> None:

@@ -2,16 +2,16 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from weight_space.align import permute_hidden
-from weight_space.models import DEFAULT_HIDDEN, init_params
-from weight_space.unit_regressor import (
+from weight_space.core.align import permute_hidden
+from weight_space.core.models import DEFAULT_HIDDEN, init_params
+from weight_space.core.weights import flatten
+from weight_space.predictors.unit_regressor import (
     HIDDEN,
     UNIT_DIM,
     fit_unit_regressor,
     unit_features,
     units_to_flat,
 )
-from weight_space.weights import flatten
 
 
 def _flat(seed: int) -> np.ndarray:

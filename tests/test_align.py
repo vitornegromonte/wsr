@@ -4,9 +4,9 @@ import numpy as np
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from weight_space.align import align_flat, hidden_permutation, permute_hidden
-from weight_space.models import DEFAULT_HIDDEN, apply, init_params
-from weight_space.weights import flatten
+from weight_space.core.align import align_flat, hidden_permutation, permute_hidden
+from weight_space.core.models import DEFAULT_HIDDEN, apply, init_params
+from weight_space.core.weights import flatten
 
 
 def _model(seed: int):

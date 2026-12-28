@@ -2,10 +2,10 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from weight_space.config import INPUT_DIM
-from weight_space.finetune import accuracy_curves, one_hot, steps_to_reach
-from weight_space.models import DEFAULT_HIDDEN, apply, init_params
-from weight_space.weights import flatten
+from weight_space.core.config import INPUT_DIM
+from weight_space.core.models import DEFAULT_HIDDEN, apply, init_params
+from weight_space.core.weights import flatten
+from weight_space.training.finetune import accuracy_curves, one_hot, steps_to_reach
 
 
 def _problem(n=1500, seed=0):

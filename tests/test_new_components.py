@@ -1,12 +1,12 @@
 import jax
 import numpy as np
 
-from weight_space.baselines import mean_shift_prediction, random_init_flat
-from weight_space.bootstrap import interval, oob_bootstrap_diffs, per_seed_metrics
-from weight_space.data import MnistSplits
-from weight_space.models import init_params
-from weight_space.pair_matrix import pair_matrix, summarise_matrix
-from weight_space.weights import flatten
+from weight_space.core.data import MnistSplits
+from weight_space.core.models import init_params
+from weight_space.core.weights import flatten
+from weight_space.predictors.baselines import mean_shift_prediction, random_init_flat
+from weight_space.stats.bootstrap import interval, oob_bootstrap_diffs, per_seed_metrics
+from weight_space.stats.pair_matrix import pair_matrix, summarise_matrix
 
 
 def _splits(n_test: int = 40, seed: int = 0) -> MnistSplits:

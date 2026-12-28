@@ -3,10 +3,10 @@ import numpy as np
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from weight_space.data import MnistSplits
-from weight_space.evaluate import ridge_fit_predict, score, split_by_seed
-from weight_space.models import init_params
-from weight_space.weights import flatten
+from weight_space.core.data import MnistSplits
+from weight_space.core.evaluate import ridge_fit_predict, score, split_by_seed
+from weight_space.core.models import init_params
+from weight_space.core.weights import flatten
 
 
 def _splits(n_test: int = 64, seed: int = 0) -> MnistSplits:

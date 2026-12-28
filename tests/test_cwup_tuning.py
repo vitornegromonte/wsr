@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from weight_space.cwup_tuning import DEFAULT, SPACE, sample_configs, split_seeds
+from weight_space.experiments.cwup_tuning import DEFAULT, SPACE, sample_configs, split_seeds
 
 
 def test_validation_and_report_seeds_are_disjoint_and_cover_everything() -> None:
