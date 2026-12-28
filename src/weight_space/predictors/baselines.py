@@ -6,17 +6,26 @@
   model. Same size and distribution, no link to the source. This is the noise
   floor between two equally good models.
 - mean_shift: predict source + mean(delta) over training seeds. No learning.
+- identity: predict the source weights unchanged.
+- ridge: linear map from source to target weights, fit in dual form (kernel
+  ridge with a linear kernel). With ~50 models per size this is cheap and avoids
+  a PCA step.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from pathlib import Path
+
 import jax
 import numpy as np
 
+from weight_space.core.align import align_zoo
 from weight_space.core.data import MnistSplits
-from weight_space.core.evaluate import Metrics, functional_accuracy, score
+from weight_space.core.evaluate import Metrics, functional_accuracy, load_zoo, score, split_by_seed
 from weight_space.core.models import DEFAULT_HIDDEN, init_params
 from weight_space.core.weights import flatten
+from weight_space.predictors.regressor import fit_regressor
 
 RANDOM_INIT_OFFSET = 10_000_000  # keeps random-init keys disjoint from zoo seeds
 
@@ -82,3 +91,89 @@ def mean_shift_prediction(
     """source + mean training delta, applied to test sources."""
     mean_delta = (tgt[train_idx] - src[train_idx]).mean(axis=0)
     return src[test_idx] + mean_delta
+
+
+def identity_baseline(source: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """Predict each target as its own source weights (same seed)."""
+    return source.copy()
+
+
+def ridge_fit_predict(
+    x_train: np.ndarray,
+    y_train: np.ndarray,
+    x_test: np.ndarray,
+    alpha: float = 1e-3,
+) -> np.ndarray:
+    """Linear map from source to target weights via dual ridge regression."""
+    x_mean = x_train.mean(0)
+    y_mean = y_train.mean(0)
+    xc = x_train - x_mean
+    yc = y_train - y_mean
+    gram = xc @ xc.T
+    scale = np.trace(gram) / gram.shape[0]
+    dual = np.linalg.solve(gram + alpha * scale * np.eye(gram.shape[0]), yc)
+    # Project test points through the training kernel: (n_test, n_train) @ (n_train, p).
+    return ((x_test - x_mean) @ xc.T) @ dual + y_mean
+
+
+def ridge_baseline(
+    source: np.ndarray,
+    target: np.ndarray,
+    train_idx: np.ndarray,
+    test_idx: np.ndarray,
+    alpha: float = 1e-3,
+) -> np.ndarray:
+    return ridge_fit_predict(source[train_idx], target[train_idx], source[test_idx], alpha)
+
+
+def fit_predict_fn(
+    method: str, src: np.ndarray, tgt: np.ndarray
+) -> Callable[[np.ndarray, np.ndarray], np.ndarray]:
+    delta = tgt - src
+
+    def fit_predict(train_idx: np.ndarray, eval_idx: np.ndarray) -> np.ndarray:
+        if method == "mean_shift":
+            return mean_shift_prediction(src, tgt, train_idx, eval_idx)
+        if method == "ridge":
+            return src[eval_idx] + ridge_fit_predict(
+                src[train_idx], delta[train_idx], src[eval_idx]
+            )
+        if method == "regressor":
+            reg = fit_regressor(src[train_idx], delta[train_idx])
+            return src[eval_idx] + reg.predict(src[eval_idx])
+        raise ValueError(method)
+
+    return fit_predict
+
+
+def evaluate_pair(
+    zoo_dir: Path,
+    src_n: int,
+    tgt_n: int,
+    splits: MnistSplits,
+    ridge_alpha: float = 1e-3,
+    align: bool = False,
+) -> dict[str, Metrics]:
+    src, _ = load_zoo(zoo_dir, src_n)
+    tgt, _ = load_zoo(zoo_dir, tgt_n)
+    if src.shape != tgt.shape:
+        raise ValueError("source and target zoos must share seeds and architecture")
+    if align:
+        # Same permutation as the bootstrap and mean-shift paths, so all metrics agree.
+        tgt = align_zoo(src, tgt)
+    train_idx, test_idx = split_by_seed(src.shape[0])
+    truth = tgt[test_idx]
+    # Learn the residual (target - source): with shared init, the source already
+    # carries most of the target, so the models only need to predict the change.
+    delta_train = tgt[train_idx] - src[train_idx]
+    src_test = src[test_idx]
+    ridge_pred = src_test + ridge_fit_predict(
+        src[train_idx], delta_train, src_test, alpha=ridge_alpha
+    )
+    reg = fit_regressor(src[train_idx], delta_train)
+    regressor_pred = src_test + reg.predict(src_test)
+    return {
+        "identity": score(identity_baseline(src_test, truth), truth, splits),
+        "ridge": score(ridge_pred, truth, splits),
+        "regressor": score(regressor_pred, truth, splits),
+    }

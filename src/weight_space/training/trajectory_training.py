@@ -27,9 +27,9 @@ import numpy as np
 import optax
 from jax import lax
 
-from weight_space.core.evaluate import UNRAVEL, functional_accuracy
+from weight_space.core.evaluate import functional_accuracy
 from weight_space.core.models import DEFAULT_HIDDEN
-from weight_space.core.weights import flat_apply
+from weight_space.core.weights import UNRAVEL, flat_apply
 
 KEY_OFFSET = 9_000_011
 

@@ -41,10 +41,10 @@ from weight_space.predictors.unit_regressor import (
     units_to_flat,
 )
 from weight_space.predictors.variants import (
-    _apply,
-    _forward_units,
-    _pca_cov,
+    apply_unit_net,
+    forward_units,
     output_bias,
+    pca_cov,
     teacher_logits,
 )
 
@@ -106,12 +106,12 @@ def _train_cwup(
     bs = min(batch, n_items)  # sampled without replacement, so in-batch negatives are distinct
 
     def loss_fn(p, idx, pidx, mu_scale):
-        rz = _apply(model, p, Z[idx].reshape(-1, din)).reshape(bs, HIDDEN, code)
+        rz = apply_unit_net(model, p, Z[idx].reshape(-1, din)).reshape(bs, HIDDEN, code)
         total = lam_w * jnp.mean((rz - RZ[idx]) ** 2)
         if lam_f > 0 or mu_c > 0:
             units = U[idx] + (rz * res_scale) @ res_comp
             xp = X[pidx]
-            logits = jax.vmap(lambda u, b: _forward_units(u, b, xp))(units, B2[idx])
+            logits = jax.vmap(lambda u, b: forward_units(u, b, xp))(units, B2[idx])
             teacher_logits_b = T[idx][:, pidx]
             if lam_f > 0:
                 teacher = jax.nn.softmax(teacher_logits_b)
@@ -174,7 +174,9 @@ class CWUP:
             parts.append((extra - self.ex_mean) / self.ex_std)
         zin = np.concatenate(parts, axis=-1).astype(np.float32)
         rz = np.asarray(
-            _apply(UnitNet(code=self.code, hidden=self.hidden), self.params, jnp.asarray(zin))
+            apply_unit_net(
+                UnitNet(code=self.code, hidden=self.hidden), self.params, jnp.asarray(zin)
+            )
         )
         return units_to_flat(units + (rz * self.res_scale) @ self.res_comp, src_flat)
 
@@ -211,11 +213,11 @@ def fit_cwup(
     src_u = np.stack([unit_features(src[s]) for s in train])
     res_u = np.stack([unit_features(tgt[s]) for s in train]) - src_u
 
-    mean, comp = _pca_cov(src_u.reshape(-1, UNIT_DIM), code, center=True)
+    mean, comp = pca_cov(src_u.reshape(-1, UNIT_DIM), code, center=True)
     z = (src_u.reshape(-1, UNIT_DIM) - mean) @ comp.T
     scale = z.std(axis=0) + 1e-8
     z = (z / scale).reshape(n, HIDDEN, code)
-    _, res_comp = _pca_cov(res_u.reshape(-1, UNIT_DIM), code, center=False)
+    _, res_comp = pca_cov(res_u.reshape(-1, UNIT_DIM), code, center=False)
     rz = res_u @ res_comp.T
     res_scale = rz.reshape(-1, code).std(axis=0) + 1e-8
     rz = rz / res_scale

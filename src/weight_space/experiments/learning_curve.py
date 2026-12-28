@@ -19,7 +19,7 @@ from pathlib import Path
 from weight_space.core.config import HEADLINE
 from weight_space.core.data import load_dataset
 from weight_space.core.evaluate import load_zoo
-from weight_space.experiments.main_pair import _fit_predict_fn
+from weight_space.predictors.baselines import fit_predict_fn
 from weight_space.stats.bootstrap import interval, oob_bootstrap_diffs
 
 SEED_COUNTS = (10, 25, 50, 100, 200)
@@ -48,7 +48,7 @@ def main() -> None:
         results[str(n)] = {}
         for method in METHODS:
             diffs = oob_bootstrap_diffs(
-                _fit_predict_fn(method, src, tgt),
+                fit_predict_fn(method, src, tgt),
                 src,
                 tgt,
                 splits,

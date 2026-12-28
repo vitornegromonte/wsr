@@ -16,10 +16,7 @@ import jax.numpy as jnp
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from weight_space.core.models import DEFAULT_HIDDEN, init_params
-from weight_space.core.weights import flatten
-
-_, _UNRAVEL = flatten(init_params(jax.random.key(0), DEFAULT_HIDDEN))
+from weight_space.core.weights import UNRAVEL, flatten
 
 
 def hidden_permutation(src_kernel: np.ndarray, tgt_kernel: np.ndarray) -> np.ndarray:
@@ -48,8 +45,8 @@ def permute_hidden(params: dict, perm: np.ndarray) -> dict:
 
 def align_flat(src_flat: np.ndarray, tgt_flat: np.ndarray) -> np.ndarray:
     """Align one target model to one source model. Both are flat weight vectors."""
-    src = _UNRAVEL(jnp.asarray(src_flat))
-    tgt = _UNRAVEL(jnp.asarray(tgt_flat))
+    src = UNRAVEL(jnp.asarray(src_flat))
+    tgt = UNRAVEL(jnp.asarray(tgt_flat))
     perm = hidden_permutation(
         np.asarray(src["Dense_0"]["kernel"]), np.asarray(tgt["Dense_0"]["kernel"])
     )

@@ -15,54 +15,26 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections.abc import Callable
 from dataclasses import asdict
 from itertools import combinations
 from pathlib import Path
 
-import numpy as np
-
 from weight_space.core.align import align_zoo
 from weight_space.core.config import HEADLINE
 from weight_space.core.data import SIZES, MnistSplits, load_dataset
-from weight_space.core.evaluate import (
-    evaluate_pair,
-    load_zoo,
-    ridge_fit_predict,
-    score,
-    split_by_seed,
-)
+from weight_space.core.evaluate import load_zoo, score, split_by_seed
 from weight_space.predictors.baselines import (
     cross_seed_floor,
+    evaluate_pair,
+    fit_predict_fn,
     mean_shift_prediction,
     random_init_baseline,
 )
-from weight_space.predictors.regressor import fit_regressor
 from weight_space.stats.bootstrap import interval, oob_bootstrap_diffs
 from weight_space.stats.pair_matrix import pair_matrix, summarise_matrix
 
 LINEAR_RESAMPLES = 300
 REGRESSOR_RESAMPLES = 100
-
-
-def _fit_predict_fn(
-    method: str, src: np.ndarray, tgt: np.ndarray
-) -> Callable[[np.ndarray, np.ndarray], np.ndarray]:
-    delta = tgt - src
-
-    def fit_predict(train_idx: np.ndarray, eval_idx: np.ndarray) -> np.ndarray:
-        if method == "mean_shift":
-            return mean_shift_prediction(src, tgt, train_idx, eval_idx)
-        if method == "ridge":
-            return src[eval_idx] + ridge_fit_predict(
-                src[train_idx], delta[train_idx], src[eval_idx]
-            )
-        if method == "regressor":
-            reg = fit_regressor(src[train_idx], delta[train_idx])
-            return src[eval_idx] + reg.predict(src[eval_idx])
-        raise ValueError(method)
-
-    return fit_predict
 
 
 def run_pair(zoo: Path, src_n: int, tgt_n: int, splits: MnistSplits, align: bool = False) -> dict:
@@ -86,7 +58,7 @@ def run_pair(zoo: Path, src_n: int, tgt_n: int, splits: MnistSplits, align: bool
         ("ridge", LINEAR_RESAMPLES),
         ("regressor", REGRESSOR_RESAMPLES),
     ):
-        diffs = oob_bootstrap_diffs(_fit_predict_fn(method, src, tgt), src, tgt, splits, n_res)
+        diffs = oob_bootstrap_diffs(fit_predict_fn(method, src, tgt), src, tgt, splits, n_res)
         intervals[method] = {m: asdict(interval(v)) for m, v in diffs.items()}
 
     matrix = summarise_matrix(pair_matrix(src, tgt, splits))

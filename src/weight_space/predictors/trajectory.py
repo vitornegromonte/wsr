@@ -29,7 +29,13 @@ from weight_space.predictors.unit_regressor import (
     unit_features,
     units_to_flat,
 )
-from weight_space.predictors.variants import _apply, _pca_cov, _train, output_bias, teacher_logits
+from weight_space.predictors.variants import (
+    apply_unit_net,
+    output_bias,
+    pca_cov,
+    teacher_logits,
+    train_units,
+)
 
 
 def _deltas(unit_hist: list[np.ndarray]) -> list[np.ndarray]:
@@ -56,7 +62,7 @@ class TrajectoryRegressor:
         unit_hist = [unit_features(f) for f in history_flats]
         z = self._inputs(unit_hist)
         model = UnitNet(code=self.code, hidden=self.hidden)
-        rz = np.asarray(_apply(model, self.params, jnp.asarray(z, jnp.float32)))
+        rz = np.asarray(apply_unit_net(model, self.params, jnp.asarray(z, jnp.float32)))
         residual = (rz * self.res_scale) @ self.res_comp
         return units_to_flat(unit_hist[-1] + residual, history_flats[-1])
 
@@ -86,7 +92,7 @@ def fit_trajectory(
     res_u = tgt_u - u_latest
     b2 = np.stack([output_bias(zoo[latest][s]) for s in seeds]).astype(np.float32)
 
-    mean, comp = _pca_cov(u_latest.reshape(-1, UNIT_DIM), code, center=True)
+    mean, comp = pca_cov(u_latest.reshape(-1, UNIT_DIM), code, center=True)
     z_l = (u_latest.reshape(-1, UNIT_DIM) - mean) @ comp.T
     scale = z_l.std(axis=0) + 1e-8
     parts = [(z_l / scale).reshape(len(seeds), HIDDEN, code)]
@@ -98,7 +104,7 @@ def fit_trajectory(
     d_scale = []
     if deltas:
         stacked = np.concatenate([d.reshape(-1, UNIT_DIM) for d in deltas])
-        _, d_basis = _pca_cov(stacked, code, center=False)
+        _, d_basis = pca_cov(stacked, code, center=False)
         for d in deltas:
             c = d.reshape(-1, UNIT_DIM) @ d_basis.T
             sc = c.std(axis=0) + 1e-8
@@ -106,7 +112,7 @@ def fit_trajectory(
             parts.append((c / sc).reshape(len(seeds), HIDDEN, code))
     z = np.concatenate(parts, axis=-1)
 
-    _, res_comp = _pca_cov(res_u.reshape(-1, UNIT_DIM), code, center=False)
+    _, res_comp = pca_cov(res_u.reshape(-1, UNIT_DIM), code, center=False)
     rz = res_u @ res_comp.T
     res_scale = rz.reshape(-1, code).std(axis=0) + 1e-8
     rz = rz / res_scale
@@ -121,7 +127,7 @@ def fit_trajectory(
     params = UnitNet(code=code, hidden=hidden).init(
         jax.random.key(seed), jnp.zeros((1, z.shape[-1]))
     )["params"]
-    params, _ = _train(
+    params, _ = train_units(
         params,
         jax.random.key(seed + 1),
         jnp.asarray(z, jnp.float32),

@@ -10,8 +10,8 @@ from weight_space.core.config import INPUT_DIM
 from weight_space.core.data import parse_idx
 from weight_space.core.models import DEFAULT_HIDDEN, apply, init_params
 from weight_space.core.weights import flatten
-from weight_space.experiments.gradient_field import cos_rows
 from weight_space.predictors.variants import fit_variant
+from weight_space.stats.metrics import cosine
 from weight_space.training.finetune import continue_models, negative_gradient
 
 
@@ -104,11 +104,11 @@ def test_continue_models_moves_the_weights_and_the_offset_changes_the_path() -> 
     np.testing.assert_allclose(a, continue_models(start, seeds, x, y, x, y, steps=50), atol=0)
 
 
-def test_cos_rows_is_one_for_parallel_rows_and_zero_for_orthogonal() -> None:
+def test_cosine_is_one_for_parallel_rows_and_zero_for_orthogonal() -> None:
     a = np.array([[1.0, 0.0], [2.0, 2.0]])
-    np.testing.assert_allclose(cos_rows(a, 3 * a), 1.0)
+    np.testing.assert_allclose(cosine(a, 3 * a), 1.0)
     np.testing.assert_allclose(
-        cos_rows(np.array([[1.0, 0.0]]), np.array([[0.0, 1.0]])), 0.0, atol=1e-9
+        cosine(np.array([[1.0, 0.0]]), np.array([[0.0, 1.0]])), 0.0, atol=1e-9
     )
 
 

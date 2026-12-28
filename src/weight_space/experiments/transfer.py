@@ -26,14 +26,10 @@ from weight_space.core.data import load_fmnist, load_mnist
 from weight_space.core.evaluate import functional_accuracy, load_zoo
 from weight_space.predictors.variants import fit_variant
 from weight_space.stats.bootstrap import seed_bootstrap
+from weight_space.stats.metrics import cosine
 from weight_space.training.finetune import continue_models
 
 SRC_KEY = 10_000
-
-
-def cos_rows(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    a, b = a.astype(np.float64), b.astype(np.float64)
-    return (a * b).sum(1) / (np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1) + 1e-12)
 
 
 def main() -> None:
@@ -139,7 +135,7 @@ def main() -> None:
                 "gain_high": iv.high * 100,
                 "kappa": iv.mean / gamma_b if gamma_b else float("nan"),
                 "weight_mse_vs_copy": float(((p - a_b).astype(np.float64) ** 2).mean()) / mse_copy,
-                "cos_with_true_change": float(cos_rows(p - src_b, d_true_b).mean()),
+                "cos_with_true_change": float(cosine(p - src_b, d_true_b).mean()),
             }
         results[str(k)] = entry
         t, i = entry["methods"]["transfer_functional"], entry["methods"]["intask_functional"]

@@ -14,7 +14,7 @@ import jax.numpy as jnp
 from jax.flatten_util import ravel_pytree
 from jaxtyping import Array, Float, PyTree
 
-from weight_space.core.models import apply
+from weight_space.core.models import DEFAULT_HIDDEN, apply, init_params
 
 
 def flatten(params: PyTree) -> tuple[Float[Array, " p"], Callable[[Array], PyTree]]:
@@ -44,3 +44,8 @@ def batched_flatten(params: PyTree) -> Float[Array, "models p"]:
 
 def flat_dim(params: PyTree) -> int:
     return int(jnp.size(ravel_pytree(params)[0]))
+
+
+# Restores the default architecture's pytree from a flat vector. Every model in the zoo has this
+# architecture, so one shared function serves the whole package.
+_, UNRAVEL = ravel_pytree(init_params(jax.random.key(0), DEFAULT_HIDDEN))

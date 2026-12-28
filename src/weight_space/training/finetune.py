@@ -21,9 +21,8 @@ import numpy as np
 import optax
 from jax import lax
 
-from weight_space.core.evaluate import UNRAVEL
 from weight_space.core.models import DEFAULT_HIDDEN
-from weight_space.core.weights import flat_apply
+from weight_space.core.weights import UNRAVEL, flat_apply
 
 
 def _logits(w, x):

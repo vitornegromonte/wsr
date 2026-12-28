@@ -29,18 +29,12 @@ import numpy as np
 
 from weight_space.core.data import load_dataset
 from weight_space.core.evaluate import functional_accuracy, load_zoo
-from weight_space.experiments.specificity import own_other, residual_cosines
 from weight_space.predictors.variants import fit_variant, teacher_logits
 from weight_space.stats.bootstrap import seed_bootstrap
+from weight_space.stats.metrics import cosine, own_other, residual_cosines
 from weight_space.training.finetune import continue_models, negative_gradient
 
 SRC_KEY = 10_000
-
-
-def cos_rows(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """Cosine between matching rows of ``a`` and ``b``."""
-    a, b = a.astype(np.float64), b.astype(np.float64)
-    return (a * b).sum(1) / (np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1) + 1e-12)
 
 
 def main() -> None:
@@ -108,8 +102,8 @@ def main() -> None:
 
         entry: dict = {
             "gamma_points": gamma * 100,
-            "true_change_cos_with_neg_grad": float(cos_rows(d_true, neg_grad).mean()),
-            "true_change_cos_with_sign_grad": float(cos_rows(d_true, sign_grad).mean()),
+            "true_change_cos_with_neg_grad": float(cosine(d_true, neg_grad).mean()),
+            "true_change_cos_with_sign_grad": float(cosine(d_true, sign_grad).mean()),
             "methods": {},
         }
         gains = {}
@@ -133,9 +127,9 @@ def main() -> None:
                 "gain_low": iv.low * 100,
                 "gain_high": iv.high * 100,
                 "kappa": iv.mean / gamma if gamma else float("nan"),
-                "cos_with_true_change": float(cos_rows(d_hat, d_true).mean()),
-                "cos_with_neg_grad": float(cos_rows(d_hat, neg_grad).mean()),
-                "cos_with_sign_grad": float(cos_rows(d_hat, sign_grad).mean()),
+                "cos_with_true_change": float(cosine(d_hat, d_true).mean()),
+                "cos_with_neg_grad": float(cosine(d_hat, neg_grad).mean()),
+                "cos_with_sign_grad": float(cosine(d_hat, sign_grad).mean()),
                 "residual_gap": seed_bootstrap(res_gap).__dict__,
                 "logit_change_gap": seed_bootstrap(logit_gap).__dict__,
             }

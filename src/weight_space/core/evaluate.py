@@ -5,11 +5,7 @@ Metrics
 - functional test accuracy: run the predicted network on the MNIST test set.
   This matters because different weight vectors can compute the same function.
 
-Baselines
-- identity: predict the source weights unchanged.
-- ridge: linear map from source to target weights, fit in dual form (kernel
-  ridge with a linear kernel). With ~50 models per size this is cheap and avoids
-  a PCA step.
+The identity and ridge baselines live in ``weight_space.predictors.baselines``.
 
 Models are split by seed, not by pair, so no seed appears on both sides.
 """
@@ -24,13 +20,9 @@ import jax.numpy as jnp
 import numpy as np
 from jaxtyping import Array
 
-from weight_space.core.align import align_zoo
 from weight_space.core.data import MnistSplits
-from weight_space.core.models import DEFAULT_HIDDEN, init_params
-from weight_space.core.weights import flat_apply, flatten
-from weight_space.predictors.regressor import fit_regressor
-
-_, UNRAVEL = flatten(init_params(jax.random.key(0), DEFAULT_HIDDEN))
+from weight_space.core.models import DEFAULT_HIDDEN
+from weight_space.core.weights import UNRAVEL, flat_apply
 
 
 @dataclass(frozen=True)
@@ -82,72 +74,6 @@ def split_by_seed(k: int, train_frac: float = 0.8) -> tuple[np.ndarray, np.ndarr
     return np.arange(n_train), np.arange(n_train, k)
 
 
-def identity_baseline(source: np.ndarray, target: np.ndarray) -> np.ndarray:
-    """Predict each target as its own source weights (same seed)."""
-    return source.copy()
-
-
-def ridge_fit_predict(
-    x_train: np.ndarray,
-    y_train: np.ndarray,
-    x_test: np.ndarray,
-    alpha: float = 1e-3,
-) -> np.ndarray:
-    """Linear map from source to target weights via dual ridge regression."""
-    x_mean = x_train.mean(0)
-    y_mean = y_train.mean(0)
-    xc = x_train - x_mean
-    yc = y_train - y_mean
-    gram = xc @ xc.T
-    scale = np.trace(gram) / gram.shape[0]
-    dual = np.linalg.solve(gram + alpha * scale * np.eye(gram.shape[0]), yc)
-    # Project test points through the training kernel: (n_test, n_train) @ (n_train, p).
-    return ((x_test - x_mean) @ xc.T) @ dual + y_mean
-
-
-def ridge_baseline(
-    source: np.ndarray,
-    target: np.ndarray,
-    train_idx: np.ndarray,
-    test_idx: np.ndarray,
-    alpha: float = 1e-3,
-) -> np.ndarray:
-    return ridge_fit_predict(source[train_idx], target[train_idx], source[test_idx], alpha)
-
-
 def load_zoo(path: Path, n: int) -> tuple[np.ndarray, np.ndarray]:
     with np.load(path / f"size_{n}.npz") as f:
         return f["weights"], f["test_acc"]
-
-
-def evaluate_pair(
-    zoo_dir: Path,
-    src_n: int,
-    tgt_n: int,
-    splits: MnistSplits,
-    ridge_alpha: float = 1e-3,
-    align: bool = False,
-) -> dict[str, Metrics]:
-    src, _ = load_zoo(zoo_dir, src_n)
-    tgt, _ = load_zoo(zoo_dir, tgt_n)
-    if src.shape != tgt.shape:
-        raise ValueError("source and target zoos must share seeds and architecture")
-    if align:
-        # Same permutation as the bootstrap and mean-shift paths, so all metrics agree.
-        tgt = align_zoo(src, tgt)
-    train_idx, test_idx = split_by_seed(src.shape[0])
-    truth = tgt[test_idx]
-    # Learn the residual (target - source): with shared init, the source already
-    # carries most of the target, so the models only need to predict the change.
-    delta_train = tgt[train_idx] - src[train_idx]
-    src_test = src[test_idx]
-    ridge_pred = src_test + ridge_fit_predict(
-        src[train_idx], delta_train, src_test, alpha=ridge_alpha
-    )
-    reg = fit_regressor(src[train_idx], delta_train)
-    regressor_pred = src_test + reg.predict(src_test)
-    return {
-        "identity": score(identity_baseline(src_test, truth), truth, splits),
-        "ridge": score(ridge_pred, truth, splits),
-        "regressor": score(regressor_pred, truth, splits),
-    }

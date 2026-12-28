@@ -38,10 +38,10 @@ import optax
 from scipy.special import log_softmax
 
 from weight_space.core.data import nested_indices
-from weight_space.core.evaluate import UNRAVEL
 from weight_space.core.models import DEFAULT_HIDDEN
-from weight_space.core.weights import flat_apply
+from weight_space.core.weights import UNRAVEL, flat_apply
 from weight_space.predictors.unit_regressor import HIDDEN, IN_DIM, unit_features
+from weight_space.stats.metrics import cosine
 
 LEVELS = ("Z0", "Z1", "Z2", "Z3")
 N_MINIBATCHES = 8
@@ -111,11 +111,6 @@ def _unit_layout(flats: np.ndarray) -> np.ndarray:
 def _gather(trees: list, k: int, m: int, select) -> np.ndarray:
     """Stack one parameter block of every (model, minibatch) gradient: (K, M, size)."""
     return np.stack([np.asarray(select(t)).reshape(-1) for t in trees]).reshape(k, m, -1)
-
-
-def _cos(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    a, b = a.astype(np.float64), b.astype(np.float64)
-    return (a * b).sum(-1) / (np.linalg.norm(a, axis=-1) * np.linalg.norm(b, axis=-1) + 1e-12)
 
 
 @dataclass
@@ -244,8 +239,8 @@ def compute_stats(flats: np.ndarray, x: np.ndarray, y: np.ndarray) -> NewDataSta
     # Z3: structured per-unit statistics.
     w_units = _unit_layout(flats)  # (K, H, D)
     out_row, bias = grad_mean[..., IN_DIM + 1 :], grad_mean[..., IN_DIM]
-    cos_in = _cos(grad_mean[..., :IN_DIM], w_units[..., :IN_DIM])
-    cos_out = _cos(out_row, w_units[..., IN_DIM + 1 :])
+    cos_in = cosine(grad_mean[..., :IN_DIM], w_units[..., :IN_DIM])
+    cos_out = cosine(out_row, w_units[..., IN_DIM + 1 :])
     classes = jnp.arange(NUM_CLASSES)
     g_cls = np.concatenate(
         [

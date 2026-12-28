@@ -25,9 +25,8 @@ from jax import lax
 from jaxtyping import Array
 
 from weight_space.core.models import DEFAULT_HIDDEN
-from weight_space.core.weights import flat_apply
+from weight_space.core.weights import UNRAVEL, flat_apply
 from weight_space.predictors.unit_regressor import (
-    _UNRAVEL,
     HIDDEN,
     IN_DIM,
     UNIT_DIM,
@@ -39,12 +38,12 @@ from weight_space.predictors.unit_regressor import (
 Pair = tuple[int, int]
 
 
-def _apply(model: UnitNet, params: Any, x):
+def apply_unit_net(model: UnitNet, params: Any, x):
     # Flax's stubs type apply() loosely; without mutable collections it returns the array.
     return cast(Array, model.apply({"params": params}, x))
 
 
-def _pca_cov(x: np.ndarray, k: int, center: bool) -> tuple[np.ndarray, np.ndarray]:
+def pca_cov(x: np.ndarray, k: int, center: bool) -> tuple[np.ndarray, np.ndarray]:
     """Top-k principal directions from the covariance matrix.
 
     Same subspace as an SVD of ``x``, but the cost is one (D, D) matrix product
@@ -60,7 +59,7 @@ def _pca_cov(x: np.ndarray, k: int, center: bool) -> tuple[np.ndarray, np.ndarra
 
 
 def output_bias(flat: np.ndarray) -> np.ndarray:
-    return np.asarray(_UNRAVEL(jnp.asarray(flat))["Dense_1"]["bias"])
+    return np.asarray(UNRAVEL(jnp.asarray(flat))["Dense_1"]["bias"])
 
 
 def teacher_logits(flats: np.ndarray, x: np.ndarray, chunk: int = 128) -> np.ndarray:
@@ -68,7 +67,7 @@ def teacher_logits(flats: np.ndarray, x: np.ndarray, chunk: int = 128) -> np.nda
     xs = jnp.asarray(x)
 
     def one(w):
-        return flat_apply(w, xs, _UNRAVEL, DEFAULT_HIDDEN)
+        return flat_apply(w, xs, UNRAVEL, DEFAULT_HIDDEN)
 
     out = []
     for i in range(0, len(flats), chunk):
@@ -76,7 +75,7 @@ def teacher_logits(flats: np.ndarray, x: np.ndarray, chunk: int = 128) -> np.nda
     return np.concatenate(out)
 
 
-def _forward_units(units, b2, x):
+def forward_units(units, b2, x):
     """Network output for unit features ``units`` (H, UNIT_DIM) on inputs ``x``."""
     k1 = units[:, :IN_DIM].T
     b1 = units[:, IN_DIM]
@@ -105,7 +104,7 @@ def _net_input(z, sizes, use_size: bool):
         "weight_decay",
     ),
 )
-def _train(
+def train_units(
     params,
     key,
     Z,
@@ -135,14 +134,14 @@ def _train(
     def loss_fn(p, idx, pidx):
         zin = _net_input(Z[idx], SZ[idx], use_size)
         flat_in = zin.reshape(-1, zin.shape[-1])
-        rz = _apply(model, p, flat_in).reshape(idx.shape[0], HIDDEN, code)
+        rz = apply_unit_net(model, p, flat_in).reshape(idx.shape[0], HIDDEN, code)
         w_loss = jnp.mean((rz - RZ[idx]) ** 2)
         if func_weight == 0:
             return w_loss
         resid = (rz * res_scale) @ res_comp
         units = U[idx] + resid
         xp = X[pidx]
-        logits = jax.vmap(lambda u, b: _forward_units(u, b, xp))(units, B2[idx])
+        logits = jax.vmap(lambda u, b: forward_units(u, b, xp))(units, B2[idx])
         teacher = jax.nn.softmax(T[idx][:, pidx])
         kd = -jnp.sum(teacher * jax.nn.log_softmax(logits), axis=-1).mean()
         return w_loss + func_weight * kd
@@ -178,7 +177,7 @@ class VariantRegressor:
         sizes = np.array([np.log(n_src / 1e4), np.log(n_tgt / 1e4)], dtype=np.float32)
         zin = _net_input(jnp.asarray(z), jnp.asarray(sizes), self.use_size)
         model = UnitNet(code=self.code, hidden=self.hidden)
-        rz = np.asarray(_apply(model, self.params, zin.reshape(-1, zin.shape[-1]))).reshape(
+        rz = np.asarray(apply_unit_net(model, self.params, zin.reshape(-1, zin.shape[-1]))).reshape(
             HIDDEN, self.code
         )
         residual = (rz * self.res_scale) @ self.res_comp
@@ -224,12 +223,12 @@ def fit_variant(
     src_flat = np.stack([zoo[a][s] for a, _, s in items])
     b2 = np.stack([output_bias(f) for f in src_flat]).astype(np.float32)
 
-    mean, comp = _pca_cov(src_u.reshape(-1, UNIT_DIM), code, center=True)
+    mean, comp = pca_cov(src_u.reshape(-1, UNIT_DIM), code, center=True)
     z = (src_u.reshape(-1, UNIT_DIM) - mean) @ comp.T
     scale = z.std(axis=0) + 1e-8
     z = (z / scale).reshape(len(items), HIDDEN, code)
 
-    _, res_comp = _pca_cov(res_u.reshape(-1, UNIT_DIM), code, center=False)
+    _, res_comp = pca_cov(res_u.reshape(-1, UNIT_DIM), code, center=False)
     rz = res_u @ res_comp.T
     res_scale = rz.reshape(-1, code).std(axis=0) + 1e-8
     rz = rz / res_scale
@@ -250,7 +249,7 @@ def fit_variant(
     params = UnitNet(code=code, hidden=hidden).init(jax.random.key(seed), jnp.zeros((1, in_dim)))[
         "params"
     ]
-    params, _ = _train(
+    params, _ = train_units(
         params,
         jax.random.key(seed + 1),
         jnp.asarray(z, jnp.float32),

@@ -32,17 +32,12 @@ import numpy as np
 from weight_space.core.config import HEADLINE, POOL
 from weight_space.core.data import load_dataset
 from weight_space.core.evaluate import functional_accuracy, load_zoo
-from weight_space.experiments.specificity import own_other, residual_cosines
 from weight_space.predictors.cwup import fit_cwup
 from weight_space.predictors.new_data import LEVELS, compute_stats, sample_new_data
 from weight_space.predictors.variants import teacher_logits
 from weight_space.stats.bootstrap import seed_bootstrap
+from weight_space.stats.metrics import cosine, own_other, residual_cosines
 from weight_space.training.finetune import continue_models, finetune_per_seed
-
-
-def cos_rows(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    a, b = a.astype(np.float64), b.astype(np.float64)
-    return (a * b).sum(1) / (np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1) + 1e-12)
 
 
 def main() -> None:
@@ -144,7 +139,7 @@ def main() -> None:
             "gain_high": iv.high * 100,
             "kappa": iv.mean / gamma if gamma else float("nan"),
             "weight_mse_vs_copy": float(((pred - tgt).astype(np.float64) ** 2).mean()) / mse_copy,
-            "cos_with_true_change": float(cos_rows(pred - src, d_true).mean()),
+            "cos_with_true_change": float(cosine(pred - src, d_true).mean()),
             "residual_gap": float(np.nanmean(res_gap)),
             "logit_change_gap": float(np.nanmean(logit_gap)),
         }

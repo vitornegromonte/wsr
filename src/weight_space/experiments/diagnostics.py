@@ -30,6 +30,7 @@ from weight_space.core.config import HEADLINE
 from weight_space.core.data import load_dataset
 from weight_space.core.evaluate import functional_accuracy, load_zoo
 from weight_space.stats.bootstrap import seed_bootstrap
+from weight_space.stats.metrics import cosine
 from weight_space.training.finetune import accuracy_curves, one_hot
 
 ALPHAS = tuple(round(a, 2) for a in np.arange(0.0, 1.21, 0.1))
@@ -40,11 +41,6 @@ EVERY, BLOCKS = 10, 20  # up to 200 steps
 
 def _mse(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return ((a.astype(np.float64) - b.astype(np.float64)) ** 2).mean(axis=1)
-
-
-def _cos(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    a, b = a.astype(np.float64), b.astype(np.float64)
-    return (a * b).sum(1) / (np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1) + 1e-12)
 
 
 def run_interp(src, tgt, splits) -> tuple[dict, list[str]]:
@@ -86,8 +82,8 @@ def run_noise(src, tgt, alt, splits) -> tuple[dict, list[str]]:
     result = {
         "mse_src_tgt": float(d_st.mean()),
         "mse_tgt_alt": float(d_ta.mean()),
-        "cos_src_tgt": float(_cos(src, tgt).mean()),
-        "cos_tgt_alt": float(_cos(tgt, alt).mean()),
+        "cos_src_tgt": float(cosine(src, tgt).mean()),
+        "cos_tgt_alt": float(cosine(tgt, alt).mean()),
         "noise_share_of_src_tgt_distance": float(noise_share.mean()),
         "acc_source": float(acc_s.mean()),
         "acc_target": float(acc_t.mean()),

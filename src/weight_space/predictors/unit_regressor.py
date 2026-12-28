@@ -23,11 +23,9 @@ import optax
 from jax import lax
 from jaxtyping import Array, Float
 
-from weight_space.core.models import DEFAULT_HIDDEN, INPUT_DIM, init_params
-from weight_space.core.weights import flatten
+from weight_space.core.models import DEFAULT_HIDDEN, INPUT_DIM
+from weight_space.core.weights import UNRAVEL, flatten
 
-_TEMPLATE = init_params(jax.random.key(0), DEFAULT_HIDDEN)
-_, _UNRAVEL = flatten(_TEMPLATE)
 HIDDEN = DEFAULT_HIDDEN[0]
 IN_DIM = INPUT_DIM
 UNIT_DIM = IN_DIM + 1 + 10  # incoming kernel + bias + outgoing kernel row
@@ -35,7 +33,7 @@ UNIT_DIM = IN_DIM + 1 + 10  # incoming kernel + bias + outgoing kernel row
 
 def unit_features(flat: np.ndarray) -> np.ndarray:
     """Per-unit features, shape (HIDDEN, UNIT_DIM)."""
-    p = _UNRAVEL(jnp.asarray(flat))
+    p = UNRAVEL(jnp.asarray(flat))
     k1 = np.asarray(p["Dense_0"]["kernel"])  # (784, H)
     b1 = np.asarray(p["Dense_0"]["bias"])  # (H,)
     k2 = np.asarray(p["Dense_1"]["kernel"])  # (H, 10)
@@ -44,7 +42,7 @@ def unit_features(flat: np.ndarray) -> np.ndarray:
 
 def units_to_flat(units: np.ndarray, template_flat: np.ndarray) -> np.ndarray:
     """Rebuild flat weights from unit features; the output bias is copied from the template."""
-    template = _UNRAVEL(jnp.asarray(template_flat))
+    template = UNRAVEL(jnp.asarray(template_flat))
     params = {
         "Dense_0": {
             "kernel": jnp.asarray(units[:, :IN_DIM].T),
