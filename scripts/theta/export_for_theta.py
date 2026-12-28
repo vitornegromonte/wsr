@@ -1,0 +1,60 @@
+"""P8 step 0: export networks and test data for the Theta experiments (run in the project env).
+
+Theta is a PyTorch package, so the Theta scripts run in a separate environment and read plain
+NumPy files. This writes, for one dataset:
+
+    x_test, y_test        test images (same preprocessing as the experiments) and labels
+    src                   the 10k-image zoo, flat JAX weights (K, P)
+    tgt_retrain           the independent retrains at the large size (K, P)
+    tgt_cont              the sources continued for --k steps on the large set (K, P)
+    test_acc_src          accuracies computed here, as a check of the PyTorch conversion
+
+Usage (from the project directory, dataset via the launcher's variable):
+    WS_DATASET=cifar10 uv run python scripts/theta/export_for_theta.py \
+        --zoo results/zoo_cifar --k 400 --out ~/theta_work/cifar10.npz
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+
+from weight_space.core.config import DATASET, HEADLINE
+from weight_space.core.data import load_dataset
+from weight_space.core.evaluate import functional_accuracy, load_zoo
+from weight_space.training.finetune import continue_models
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--zoo", type=Path, required=True)
+    parser.add_argument("--k", type=int, required=True, help="continuation steps")
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+
+    sp = load_dataset()
+    src, _ = load_zoo(args.zoo, HEADLINE[0])
+    tgt, _ = load_zoo(args.zoo, HEADLINE[1])
+    seeds = np.arange(len(src))
+    cont = continue_models(src, seeds, sp.x_train, sp.y_train, sp.x_test, sp.y_test, args.k)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(
+        args.out,
+        dataset=DATASET,
+        k=args.k,
+        x_test=sp.x_test.astype(np.float32),
+        y_test=sp.y_test.astype(np.int64),
+        src=src.astype(np.float32),
+        tgt_retrain=tgt.astype(np.float32),
+        tgt_cont=cont.astype(np.float32),
+        test_acc_src=functional_accuracy(src, sp.x_test, sp.y_test),
+        test_acc_retrain=functional_accuracy(tgt, sp.x_test, sp.y_test),
+        test_acc_cont=functional_accuracy(cont, sp.x_test, sp.y_test),
+    )
+    print(f"wrote {args.out}: {DATASET}, {len(src)} seeds, P={src.shape[1]}")
+
+
+if __name__ == "__main__":
+    main()
