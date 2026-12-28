@@ -5,6 +5,14 @@ __pycache__/
 .venv/
 
 # Large, regenerable files: trained model weights and the CIFAR-10 archive.
-# (Zoos take about 20 s per dataset on a GPU; run weight_space.prepare_cifar10 for CIFAR-10.)
-results*/zoo*/
+# (Zoos take about 20 s per dataset on a GPU; run `ws run prepare_cifar10` for CIFAR-10.)
 data/cifar10.npz
+
+# results/: only the archived, reported tables are versioned (cpu/, gpu/, remote/; Markdown and
+# JSON). New runs write next to them and stay untracked until copied into an archive folder.
+results/*
+!results/cpu/
+!results/gpu/
+!results/remote/
+results/**/zoo*/
+*.log
