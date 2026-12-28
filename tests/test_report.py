@@ -35,3 +35,9 @@ def test_unknown_regime_is_rejected(tmp_path) -> None:
     with pytest.raises(ValueError, match="unknown regime"):
         splits = MnistSplits(*(np.zeros(1) for _ in MnistSplits._fields))
         load_targets("bogus", tmp_path, np.zeros((2, 3)), np.arange(2), splits, 1)
+
+
+def test_averaged_targets_are_for_continuations_only(tmp_path) -> None:
+    splits = MnistSplits(*(np.zeros(1) for _ in MnistSplits._fields))
+    with pytest.raises(ValueError, match="continuations only"):
+        load_targets("retrain", tmp_path, np.zeros((2, 3)), np.arange(2), splits, 1, draws=4)

@@ -128,6 +128,12 @@ def main() -> None:
         action="store_true",
         help="also fine-tune from the tuned CWUP prediction (settings chosen on validation)",
     )
+    parser.add_argument(
+        "--target-draws",
+        type=int,
+        default=1,
+        help="continuation only: train on the weight average of this many continuations",
+    )
     parser.add_argument("--out", type=Path, default=Path("results/cwup_tuning"))
     parser.add_argument("--tag", default="tuning")
     args = parser.parse_args()
@@ -145,13 +151,18 @@ def main() -> None:
     acc_src_a = functional_accuracy(src, xa, ya)
     acc_src_b = functional_accuracy(src, xb, yb)
 
-    tgt = load_targets(args.regime, args.zoo, src, seeds, splits, args.k)
+    tgt = load_targets(args.regime, args.zoo, src, seeds, splits, args.k, args.target_draws)
     idx = sample_new_data(seeds, n_src, args.budget, args.probe, POOL)
     bx, by = splits.x_train[idx], splits.y_train[idx]
     stats = compute_stats(src, bx, by)
     print(f"regime={args.regime} val={len(val)} report={len(rep)}", flush=True)
 
-    result: dict = {"regime": args.regime, "val_seeds": len(val), "report_seeds": len(rep)}
+    result: dict = {
+        "regime": args.regime,
+        "val_seeds": len(val),
+        "report_seeds": len(rep),
+        "target_draws": args.target_draws,
+    }
     gains_b: dict[str, np.ndarray] = {}
 
     # --- fine-tuning: choose (lr, steps) on the validation seeds and half A.

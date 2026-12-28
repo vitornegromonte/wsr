@@ -1,0 +1,136 @@
+{
+  "regime": "retrain",
+  "k": 200,
+  "draws": 8,
+  "acc_source": 92.30039978027344,
+  "acc_single_target": 96.48699188232422,
+  "gamma_points": 4.18660007417202,
+  "by_number_of_draws": {
+    "1": {
+      "acc_weight_average": 96.47360229492188,
+      "weight_average_minus_single": {
+        "mean": -0.013292512448970228,
+        "low": -0.04655764598282984,
+        "high": 0.020627537087420916
+      },
+      "acc_ensemble": 96.47359999999999,
+      "ensemble_minus_single": {
+        "mean": -0.013290284276579899,
+        "low": -0.046555617871284295,
+        "high": 0.02062962730884644
+      },
+      "weight_average_loss_as_share_of_gain": 0.003175013665856077
+    },
+    "2": {
+      "acc_weight_average": 96.34078979492188,
+      "weight_average_minus_single": {
+        "mean": -0.14613132225349545,
+        "low": -0.21055289951618758,
+        "high": -0.09378426009789118
+      },
+      "acc_ensemble": 96.62840000000001,
+      "ensemble_minus_single": {
+        "mean": 0.14144431572341815,
+        "low": 0.12014545830726496,
+        "high": 0.16150180742740572
+      },
+      "weight_average_loss_as_share_of_gain": 0.0349045334315568
+    },
+    "3": {
+      "acc_weight_average": 96.31719207763672,
+      "weight_average_minus_single": {
+        "mean": -0.16991408774629235,
+        "low": -0.22595290676690635,
+        "high": -0.11989345221081753
+      },
+      "acc_ensemble": 96.68039999999999,
+      "ensemble_minus_single": {
+        "mean": 0.1936453157234191,
+        "low": 0.17607371229648583,
+        "high": 0.21215397207260067
+      },
+      "weight_average_loss_as_share_of_gain": 0.0405852206410941
+    },
+    "4": {
+      "acc_weight_average": 96.3246078491211,
+      "weight_average_minus_single": {
+        "mean": -0.16197747318074107,
+        "low": -0.20602702046744525,
+        "high": -0.12064153997926046
+      },
+      "acc_ensemble": 96.7132,
+      "ensemble_minus_single": {
+        "mean": 0.22648171572341946,
+        "low": 0.20779690555572577,
+        "high": 0.24420334745407124
+      },
+      "weight_average_loss_as_share_of_gain": 0.03868950229567251
+    },
+    "5": {
+      "acc_weight_average": 96.29800415039062,
+      "weight_average_minus_single": {
+        "mean": -0.18873827066272497,
+        "low": -0.23035274352878332,
+        "high": -0.14937360567273572
+      },
+      "acc_ensemble": 96.73380000000002,
+      "ensemble_minus_single": {
+        "mean": 0.24719931572341922,
+        "low": 0.22632664808750133,
+        "high": 0.267186298913956
+      },
+      "weight_average_loss_as_share_of_gain": 0.04508151419264749
+    },
+    "6": {
+      "acc_weight_average": 96.30879211425781,
+      "weight_average_minus_single": {
+        "mean": -0.17829578137025237,
+        "low": -0.22253345639910546,
+        "high": -0.136443751398474
+      },
+      "acc_ensemble": 96.7386,
+      "ensemble_minus_single": {
+        "mean": 0.2518207157234187,
+        "low": 0.23437713824272094,
+        "high": 0.26940246790885836
+      },
+      "weight_average_loss_as_share_of_gain": 0.04258724936976784
+    },
+    "7": {
+      "acc_weight_average": 96.3080062866211,
+      "weight_average_minus_single": {
+        "mean": -0.17896995414048433,
+        "low": -0.22596570430323482,
+        "high": -0.13262132939416918
+      },
+      "acc_ensemble": 96.7548,
+      "ensemble_minus_single": {
+        "mean": 0.26784501572341934,
+        "low": 0.24919870837688488,
+        "high": 0.2867024907636645
+      },
+      "weight_average_loss_as_share_of_gain": 0.04274828045902594
+    },
+    "8": {
+      "acc_weight_average": 96.31739807128906,
+      "weight_average_minus_single": {
+        "mean": -0.1697833533398807,
+        "low": -0.21360899321734902,
+        "high": -0.12877173634478822
+      },
+      "acc_ensemble": 96.7686,
+      "ensemble_minus_single": {
+        "mean": 0.2816216157234187,
+        "low": 0.26754856148242895,
+        "high": 0.2975030253648749
+      },
+      "weight_average_loss_as_share_of_gain": 0.04055399377344601
+    }
+  },
+  "disagreement_between_draws": 0.01804342857142857,
+  "disagreement_source_vs_draw": 0.0594075,
+  "kl_between_draws": 0.021339110108901327,
+  "kl_draw_vs_source": 0.12128990519221867,
+  "weight_mse_between_draws": 0.0016430128598585725,
+  "weight_mse_source_vs_draw": 0.004282125737518072
+}
