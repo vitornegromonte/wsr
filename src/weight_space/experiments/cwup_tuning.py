@@ -17,7 +17,6 @@ So no reported number depends on a seed or an image that took part in choosing t
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 
 import numpy as np
@@ -28,7 +27,9 @@ from weight_space.core.evaluate import functional_accuracy, load_zoo
 from weight_space.predictors.cwup import fit_cwup
 from weight_space.predictors.new_data import compute_stats, sample_new_data
 from weight_space.stats.bootstrap import seed_bootstrap
-from weight_space.training.finetune import continue_models, finetune_per_seed
+from weight_space.stats.report import md_table, write_report
+from weight_space.training.finetune import finetune_per_seed
+from weight_space.training.targets import REGIMES, load_targets
 
 DEFAULT = {"code": 16, "hidden": 32, "steps": 1000, "lr": 1e-3, "weight_decay": 1e-4, "lam_f": 3.0}
 SPACE = {
@@ -83,7 +84,7 @@ def fit_predict(src, tgt, stats, train, test, level, probe, cfg, seed=0):
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--zoo", type=Path, required=True)
-    parser.add_argument("--regime", choices=("retrain", "continuation"), default="retrain")
+    parser.add_argument("--regime", choices=REGIMES, default="retrain")
     parser.add_argument("--k", type=int, default=400)
     parser.add_argument("--budget", type=int, default=2048)
     parser.add_argument("--probe", type=int, default=2048)
@@ -108,12 +109,7 @@ def main() -> None:
     acc_src_a = functional_accuracy(src, xa, ya)
     acc_src_b = functional_accuracy(src, xb, yb)
 
-    if args.regime == "retrain":
-        tgt, _ = load_zoo(args.zoo, HEADLINE[1])
-    else:
-        tgt = continue_models(
-            src, seeds, splits.x_train, splits.y_train, splits.x_test, splits.y_test, args.k
-        )
+    tgt = load_targets(args.regime, args.zoo, src, seeds, splits, args.k)
     idx = sample_new_data(seeds, n_src, args.budget, args.probe, POOL)
     bx, by = splits.x_train[idx], splits.y_train[idx]
     stats = compute_stats(src, bx, by)
@@ -193,28 +189,20 @@ def main() -> None:
         }
     result["report"] = rows
     result["gamma_points"] = gamma * 100
-    args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / f"{args.tag}.json").write_text(json.dumps(result, indent=2))
     lines = [
         f"## Held-out tuning, regime {args.regime}",
         "",
         f"Target gains {gamma * 100:+.2f} points. Settings chosen on {len(val)} validation seeds "
-        "and test "
-        f"half A; scored on {len(rep)} other seeds and half B. Gains in points over copying.",
+        f"and test half A; scored on {len(rep)} other seeds and half B. Gains in points over "
+        "copying.",
         "",
-        "| method | gain [95% CI] | vs tuned fine-tune |",
-        "| --- | --- | --- |",
     ]
-    for name, r in rows.items():
-        vs = (
-            ""
-            if name.startswith("finetune")
-            else (f"{r['vs_finetune_points']:+.2f} [{r['vs_low']:+.2f}, {r['vs_high']:+.2f}]")
-        )
-        lines.append(
-            f"| {name} | {r['gain_points']:+.2f} [{r['low']:+.2f}, {r['high']:+.2f}] | {vs} |"
-        )
-    (args.out / f"{args.tag}.md").write_text("\n".join(lines) + "\n")
+    table = []
+    for name, g in gains_b.items():
+        vs = "" if name.startswith("finetune") else seed_bootstrap(g - ref).text()
+        table.append((name, seed_bootstrap(g).text(), vs))
+    lines += md_table(("method", "gain [95% CI]", "vs tuned fine-tune"), table)
+    write_report(args.out, args.tag, result, lines)
     print("\n".join(lines))
 
 

@@ -32,6 +32,7 @@ from weight_space.core.evaluate import functional_accuracy, load_zoo
 from weight_space.predictors.variants import fit_variant, teacher_logits
 from weight_space.stats.bootstrap import seed_bootstrap
 from weight_space.stats.metrics import cosine, own_other, residual_cosines
+from weight_space.stats.report import md_row
 from weight_space.training.finetune import continue_models, negative_gradient
 
 SRC_KEY = 10_000
@@ -152,9 +153,6 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / f"{args.tag}.json").write_text(json.dumps(results, indent=2))
 
-    def row(*cells: str) -> str:
-        return "| " + " | ".join(cells) + " |"
-
     header = (
         "k",
         "method",
@@ -174,12 +172,12 @@ def main() -> None:
         "source, and with its sign. Residual and logit gaps = own minus other seeds (positive =",
         "seed-specific). The true change's own alignment is the first row of each horizon.",
         "",
-        row(*header),
-        row(*["---"] * len(header)),
+        md_row(*header),
+        md_row(*["---"] * len(header)),
     ]
     for k, e in results.items():
         lines.append(
-            row(
+            md_row(
                 k,
                 "*true change*",
                 f"{e['gamma_points']:+.2f}",
@@ -194,7 +192,7 @@ def main() -> None:
         for m, r in e["methods"].items():
             ci = f"{r['gain_points']:+.2f} [{r['gain_low']:+.2f}, {r['gain_high']:+.2f}]"
             lines.append(
-                row(
+                md_row(
                     k,
                     m,
                     ci,

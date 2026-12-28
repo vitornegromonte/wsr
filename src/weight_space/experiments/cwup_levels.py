@@ -37,13 +37,15 @@ from weight_space.predictors.new_data import LEVELS, compute_stats, sample_new_d
 from weight_space.predictors.variants import teacher_logits
 from weight_space.stats.bootstrap import seed_bootstrap
 from weight_space.stats.metrics import cosine, own_other, residual_cosines
-from weight_space.training.finetune import continue_models, finetune_per_seed
+from weight_space.stats.report import fmt_points, md_table, write_report
+from weight_space.training.finetune import finetune_per_seed
+from weight_space.training.targets import REGIMES, load_targets
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--zoo", type=Path, default=Path("results/zoo"))
-    parser.add_argument("--regime", choices=("retrain", "continuation"), default="retrain")
+    parser.add_argument("--regime", choices=REGIMES, default="retrain")
     parser.add_argument("--k", type=int, default=200, help="continuation steps")
     parser.add_argument(
         "--budget", type=int, default=2048, help="labelled new-data images per seed"
@@ -94,12 +96,7 @@ def main() -> None:
     probe = splits.x_train[: args.probe]
     acc_src = functional_accuracy(src, splits.x_test, splits.y_test)
 
-    if args.regime == "retrain":
-        tgt, _ = load_zoo(args.zoo, HEADLINE[1])
-    else:
-        tgt = continue_models(
-            src, seeds, splits.x_train, splits.y_train, splits.x_test, splits.y_test, args.k
-        )
+    tgt = load_targets(args.regime, args.zoo, src, seeds, splits, args.k)
     gamma = float((functional_accuracy(tgt, splits.x_test, splits.y_test) - acc_src).mean())
     d_true = tgt - src
     mse_copy = float((d_true.astype(np.float64) ** 2).mean())
@@ -227,30 +224,17 @@ def main() -> None:
         z0 = f"Z0|{rest}"
         if level != "Z0" and z0 in gains:
             d = seed_bootstrap(gains[name] - gains[z0])
-            detail[name]["vs_Z0_points"] = {
-                "mean": d.mean * 100,
-                "low": d.low * 100,
-                "high": d.high * 100,
-            }
+            detail[name]["vs_Z0_points"] = d.points()
         d = seed_bootstrap(gains[name] - gains["baseline|finetune"])
-        detail[name]["vs_finetune_points"] = {
-            "mean": d.mean * 100,
-            "low": d.low * 100,
-            "high": d.high * 100,
-        }
+        detail[name]["vs_finetune_points"] = d.points()
 
     if args.compare_with is not None:
         reference = json.loads(args.compare_with.read_text())["per_seed_gains"]
         for name in detail:
             if name in reference and not name.startswith("baseline"):
                 d = seed_bootstrap(gains[name] - np.asarray(reference[name]))
-                detail[name]["vs_reference_points"] = {
-                    "mean": d.mean * 100,
-                    "low": d.low * 100,
-                    "high": d.high * 100,
-                }
+                detail[name]["vs_reference_points"] = d.points()
 
-    args.out.mkdir(parents=True, exist_ok=True)
     payload = {
         "regime": args.regime,
         "k": args.k,
@@ -258,11 +242,6 @@ def main() -> None:
         "results": detail,
         "per_seed_gains": {k: v.tolist() for k, v in gains.items()},
     }
-    (args.out / f"{args.tag}.json").write_text(json.dumps(payload, indent=2))
-
-    def row(*cells: str) -> str:
-        return "| " + " | ".join(cells) + " |"
-
     header = (
         "config",
         "gain [95% CI]",
@@ -282,28 +261,24 @@ def main() -> None:
         f"{args.budget} images per seed, shared by every level and by the fine-tuning baseline.",
         "Gains are in points over copying. 'vs' columns are paired differences, with 95% CIs.",
         "",
-        row(*header),
-        row(*["---"] * len(header)),
     ]
-
-    def fmt(d: dict | None) -> str:
-        return f"{d['mean']:+.2f} [{d['low']:+.2f}, {d['high']:+.2f}]" if d else ""
-
+    rows = []
     for name, r in detail.items():
         ci = f"{r['gain_points']:+.2f} [{r['gain_low']:+.2f}, {r['gain_high']:+.2f}]"
-        lines.append(
-            row(
+        rows.append(
+            (
                 name,
                 ci,
                 f"{r['kappa']:+.2f}",
-                fmt(r.get("vs_Z0_points")),
-                fmt(r.get("vs_finetune_points")),
-                fmt(r.get("vs_reference_points")),
+                fmt_points(r.get("vs_Z0_points")),
+                fmt_points(r.get("vs_finetune_points")),
+                fmt_points(r.get("vs_reference_points")),
                 f"{r['cos_with_true_change']:.2f}" if "cos_with_true_change" in r else "",
                 f"{r['logit_change_gap']:+.3f}" if "logit_change_gap" in r else "",
             )
         )
-    (args.out / f"{args.tag}.md").write_text("\n".join(lines) + "\n")
+    lines += md_table(header, rows)
+    write_report(args.out, args.tag, payload, lines)
     print("\n".join(lines))
 
 

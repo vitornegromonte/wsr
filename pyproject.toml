@@ -1,7 +1,7 @@
 [project]
 name = "weight-space"
 version = "0.1.0"
-description = "Add your description here"
+description = "Can a learned map predict the weights of a network trained on more data? Experiments in weight space."
 readme = "README.md"
 authors = [
     { name = "Vitor Negromonte", email = "vitorncabral@gmail.com" }
@@ -15,6 +15,9 @@ dependencies = [
     "optax>=0.2.9",
     "scipy>=1.18.1",
 ]
+
+[project.scripts]
+ws = "weight_space.__main__:main"
 
 [build-system]
 requires = ["uv_build>=0.13.1,<0.14.0"]

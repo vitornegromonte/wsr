@@ -31,6 +31,14 @@ class Interval:
     high: float
     n_resamples: int
 
+    def points(self) -> dict[str, float]:
+        """The interval in percentage points, for accuracy differences given as fractions."""
+        return {"mean": self.mean * 100, "low": self.low * 100, "high": self.high * 100}
+
+    def text(self) -> str:
+        """``+0.26 [+0.21, +0.32]`` in percentage points."""
+        return f"{self.mean * 100:+.2f} [{self.low * 100:+.2f}, {self.high * 100:+.2f}]"
+
 
 def per_seed_metrics(
     pred: np.ndarray, truth: np.ndarray, splits: MnistSplits

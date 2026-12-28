@@ -27,6 +27,7 @@ from weight_space.core.evaluate import functional_accuracy, load_zoo
 from weight_space.predictors.variants import fit_variant
 from weight_space.stats.bootstrap import seed_bootstrap
 from weight_space.stats.metrics import cosine
+from weight_space.stats.report import md_row
 from weight_space.training.finetune import continue_models
 
 SRC_KEY = 10_000
@@ -148,9 +149,6 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / f"{args.tag}.json").write_text(json.dumps(results, indent=2))
 
-    def row(*cells: str) -> str:
-        return "| " + " | ".join(cells) + " |"
-
     header = ("k", "gamma (F-MNIST)", "method", "gain [95% CI]", "kappa", "MSE / copy", "cos(true)")
     lines = [
         f"## Transfer MNIST -> Fashion-MNIST, {args.src} source ({n} F-MNIST seeds)",
@@ -158,14 +156,14 @@ def main() -> None:
         "Scored on Fashion-MNIST. transfer_* are fitted on MNIST only; intask_* are 5-fold",
         "cross-validated on Fashion-MNIST. Gain is accuracy over copying (points).",
         "",
-        row(*header),
-        row(*["---"] * len(header)),
+        md_row(*header),
+        md_row(*["---"] * len(header)),
     ]
     for k, e in results.items():
         for m, r in e["methods"].items():
             ci = f"{r['gain_points']:+.2f} [{r['gain_low']:+.2f}, {r['gain_high']:+.2f}]"
             lines.append(
-                row(
+                md_row(
                     k,
                     f"{e['gamma_fmnist_points']:+.2f}",
                     m,
