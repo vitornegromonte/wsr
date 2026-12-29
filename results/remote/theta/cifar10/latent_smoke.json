@@ -1,0 +1,118 @@
+{
+  "dataset": "cifar10",
+  "best_predictor": "latent predictor Z2, mse+func",
+  "copy_error": 2.9802322387695312e-08,
+  "gains_points": {
+    "target (continuation)": [
+      3.172999858856201,
+      2.8888869285583496,
+      3.4595000743865967
+    ],
+    "oracle, true latent change": [
+      2.5789997577667236,
+      2.2679996490478516,
+      2.878037214279175
+    ],
+    "latent predictor Z0, mse": [
+      -1.6555001735687256,
+      -1.9780250787734985,
+      -1.380000352859497
+    ],
+    "latent predictor Z0, mse+func": [
+      -1.184499979019165,
+      -1.4090750217437744,
+      -0.9639372825622559
+    ],
+    "latent predictor Z2, mse": [
+      -7.398499965667725,
+      -10.327400207519531,
+      -4.952875137329102
+    ],
+    "latent predictor Z2, mse+func": [
+      -0.4455002248287201,
+      -0.7801125049591064,
+      -0.1119878888130188
+    ],
+    "fine-tune weights from source": [
+      1.8294998407363892,
+      1.6295000314712524,
+      2.0420620441436768
+    ],
+    "fine-tune latent from source": [
+      1.989999771118164,
+      1.781486988067627,
+      2.211012363433838
+    ],
+    "fine-tune weights from prediction": [
+      2.001499652862549,
+      1.78098726272583,
+      2.236499309539795
+    ],
+    "fine-tune latent from prediction": [
+      2.0409996509552,
+      1.8068995475769043,
+      2.2760496139526367
+    ]
+  },
+  "paired_points": {
+    "latent minus weights, from source": [
+      0.16049981117248535,
+      0.07398734241724014,
+      0.24549975991249084
+    ],
+    "latent minus weights, from prediction": [
+      0.0394999235868454,
+      -0.04651269316673279,
+      0.1235126405954361
+    ],
+    "prediction start minus source start, weights": [
+      0.17199978232383728,
+      0.03499983996152878,
+      0.30849963426589966
+    ],
+    "best predictor minus fine-tune weights": [
+      -2.2750000953674316,
+      -2.564575433731079,
+      -1.991487979888916
+    ]
+  },
+  "info": {
+    "latent predictor Z0, mse": {
+      "cos_latent_change": 0.328469455242157,
+      "val_gain_points": -2.011999860405922
+    },
+    "latent predictor Z0, mse+func": {
+      "cos_latent_change": 0.17790931463241577,
+      "val_gain_points": -1.4799997210502625
+    },
+    "latent predictor Z2, mse": {
+      "cos_latent_change": 0.33209434151649475,
+      "val_gain_points": -9.563998878002167
+    },
+    "latent predictor Z2, mse+func": {
+      "cos_latent_change": 0.17190513014793396,
+      "val_gain_points": -0.6720003671944141
+    },
+    "fine-tune weights from source": {
+      "lr": 3e-05,
+      "steps": 200,
+      "seconds_report_run": 2.309541702270508
+    },
+    "fine-tune latent from source": {
+      "lr": 0.001,
+      "steps": 200,
+      "seconds_report_run": 160.40885186195374
+    },
+    "fine-tune weights from prediction": {
+      "lr": 3e-05,
+      "steps": 200,
+      "seconds_report_run": 1.7898929119110107
+    },
+    "fine-tune latent from prediction": {
+      "lr": 0.001,
+      "steps": 200,
+      "seconds_report_run": 171.83947610855103
+    }
+  },
+  "seconds": 1384.643219947815
+}
