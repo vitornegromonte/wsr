@@ -7,6 +7,7 @@ NumPy files. This writes, for one dataset:
     src                   the 10k-image zoo, flat JAX weights (K, P)
     tgt_retrain           the independent retrains at the large size (K, P)
     tgt_cont              the sources continued for --k steps on the large set (K, P)
+    tgt_cont_avg          with --draws: the weight average of that many such continuations
     test_acc_src          accuracies computed here, as a check of the PyTorch conversion
     x_train, y_train, sample_idx, n_probe
                           with --budget: the training pool and each seed's labelled sample of new
@@ -36,6 +37,12 @@ def main() -> None:
     parser.add_argument("--zoo", type=Path, required=True)
     parser.add_argument("--k", type=int, required=True, help="continuation steps")
     parser.add_argument("--budget", type=int, default=0, help="labelled images per seed")
+    parser.add_argument(
+        "--draws",
+        type=int,
+        default=1,
+        help="also save the weight average of this many continuations",
+    )
     parser.add_argument("--probe", type=int, default=2048)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
@@ -46,10 +53,19 @@ def main() -> None:
     seeds = np.arange(len(src))
     cont = continue_models(src, seeds, sp.x_train, sp.y_train, sp.x_test, sp.y_test, args.k)
     extra = {}
+    if args.draws > 1:
+        runs = [cont] + [
+            continue_models(
+                src, seeds, sp.x_train, sp.y_train, sp.x_test, sp.y_test, args.k, key_offset=j
+            )
+            for j in range(1, args.draws)
+        ]
+        extra["tgt_cont_avg"] = np.mean(runs, axis=0).astype(np.float32)
+        extra["draws"] = args.draws
     if args.budget:
         with np.load(args.zoo / f"size_{HEADLINE[0]}.npz") as f:
             ids = f["seeds"]
-        extra = {
+        extra |= {
             "x_train": sp.x_train.astype(np.float32),
             "y_train": sp.y_train.astype(np.int64),
             "sample_idx": sample_new_data(ids, HEADLINE[0], args.budget, args.probe, POOL),
